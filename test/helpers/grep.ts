@@ -6,7 +6,8 @@ const SKIP_DIRS = new Set(['node_modules', '.git', '.wrangler', 'dist', 'coverag
 // Files that must name the banned strings in order to ban them.
 // vendor/studio is the Store's shared studio-pages renderer + brand, byte-identical and sha-pinned (test/vendored-artifacts.test.ts): its text is the Store's, not ours to edit.
 // scripts/foundation/merge-gate.sh is a sha-pinned foundation copy (foundation.lock.json); one comment in it contains a word the legacy-brand regex matches, and we cannot edit it.
-const ALLOW = [/^vendor\/studio\//, /^scripts\/foundation\/merge-gate\.sh$/, /^test\/guards\.test\.ts$/, /^CLAUDE\.md$/, /^docs\/plans\//];
+// scripts/foundation/headers-live.{mjs,policy.json} are sha-pinned foundation copies too; a CSP word in them matches the legacy-brand regex.
+const ALLOW = [/^vendor\/studio\//, /^scripts\/foundation\/merge-gate\.sh$/, /^scripts\/foundation\/headers-live\.(mjs|policy\.json)$/, /^test\/guards\.test\.ts$/, /^CLAUDE\.md$/, /^docs\/plans\//];
 
 function walk(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {

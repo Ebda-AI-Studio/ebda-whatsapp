@@ -37,6 +37,7 @@ while [ "$#" -gt 0 ]; do
 done
 [ "${#want}" -ge 7 ] || { echo "merge-gate: expected sha must be at least 7 chars" >&2; exit 64; }
 here="$(cd "$(dirname "$0")" && pwd)"
+MERGE_GATE_APPROVAL_LOGINS="${MERGE_GATE_APPROVAL_LOGINS-voidengineer-911}"   # who may post the needs-ahmad Approval-Entry comment (canon D05-002)
 root="$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$here" rev-parse --show-toplevel)"   # works in this repo (ops/) and in a vendored copy (scripts/foundation/)
 [ -n "$repo" ] || repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)" || true
 [ -n "$repo" ] || { echo "merge-gate: could not tell which repo (pass --repo OWNER/NAME)" >&2; exit 64; }
@@ -58,13 +59,23 @@ fi
 # >>> canon-gate-checks (byte-identical in ops/merge-gate.sh and os/ops/merge-gate.sh; os/tests/os-config-parity.test.sh enforces it)
 # Canon guards evaluated on every poll that is otherwise green: prints "" (pass), "refuse:<why>" or "wait:<why>".
 #   M02 red main: the newest completed push run of workflow $MERGE_GATE_MAIN_WORKFLOW (default CI; "none" disables) on main failed or timed out
-#       => only a PR labelled fixes-main may merge. An unreadable run list waits (fail closed), an absent workflow passes.
-#   D05-002 reviewer is never the author's session: the head commit's `Claude-Session:` trailer id equals the id in the review artifact (commit status
-#       `controller/review` on the head sha, description `session=<id> ...`) => refuse. No artifact = this check passes (the money/risky gates still
-#       demand a review where it matters). A PR touching money, auth or migration paths (MERGE_GATE_SENSITIVE_RE) also needs the `needs-ahmad` label,
-#       Ahmad's stamp: he is final on money, auth and destructive changes, and no bypass label waives it.
-# test seams: MERGE_GATE_FILES_CMD (changed paths, one per line), MERGE_GATE_AUTHOR_SESSION_CMD (head commit message), MERGE_GATE_REVIEW_SESSION_CMD
-#             (the review artifact description); with MERGE_GATE_VIEW_CMD set an unset seam reads as empty. MERGE_GATE_LABELS_CMD (prints the PR label names, one per line), MERGE_GATE_MAIN_RUNS_CMD (prints the main run list JSON).
+#       => only a PR labelled fixes-main-red (the ONE canonical name, same as the Store gate) may merge. An unreadable run list waits (fail closed),
+#       an absent workflow passes. The old name `fixes-main` is accepted nowhere.
+#   D05-002 Ahmad-final: a PR touching money/auth paths or a DESTRUCTIVE migration needs (a) the `needs-ahmad` label AND (b) a PR comment from an
+#       allowlisted login ($MERGE_GATE_APPROVAL_LOGINS, comma separated; default voidengineer-911 in ops/, OS_PERSONAL_OWNER from os.env in os/ops/) of the form
+#       `Approval-Entry: <REG-, DEC-, RULING- or STAMP- id, e.g. STAMP-RULINGS-1> quote: "<Ahmad's words, 12+ chars>" head=<first 7 of the head sha>` on its own line, so a later push needs a fresh approval (the id names a register / DECISIONS entry that quotes him; the gate cannot read the
+#       register, so WHO may post it is the control: Ahmad, or the Opus main session ONLY when such an entry covers the PR or class, constitution rule 11).
+#       No bypass label waives either. Sensitive = MERGE_GATE_SENSITIVE_RE (default: auth, payments, billing, refunds, payouts, checkout, ledger, gateway,
+#       login/mfa/oauth/password/rbac code) outside tests/, test/, docs/, fixtures/, __fixtures__ at the repo or package root (apps|packages|services|libs/<x>/), *.md and
+#       *.test.* files; a migration (migrations/, drizzle/, *.sql) is sensitive when its added lines hold DROP, RENAME, TRUNCATE, DELETE FROM or UPDATE without WHERE,
+#       when it only removes lines or is deleted/renamed, or when its diff cannot be read (additive ADD COLUMN / CREATE TABLE / CREATE
+#       INDEX is covered by the migration guard). The refusal lists every file that triggered it.
+#   D05-002 reviewer is never the author's session, FAIL CLOSED: the head commit's `Claude-Session:` trailer id must differ from the id in the review
+#       artifact (commit status `controller/review` on the head sha, description `session=<id> ...`). A review status without `session=` refuses; on a
+#       sensitive PR a missing review status waits. A non-sensitive PR with no artifact passes (the money/risky gates demand a review where it matters).
+# test seams: MERGE_GATE_FILES_CMD (changed paths, one per line), MERGE_GATE_DIFF_CMD (the PR diff), MERGE_GATE_COMMENTS_CMD (JSON array of {login,body}),
+#             MERGE_GATE_AUTHOR_SESSION_CMD (head commit message), MERGE_GATE_REVIEW_SESSION_CMD (the review artifact description); with MERGE_GATE_VIEW_CMD
+#             set an unset seam reads as empty. MERGE_GATE_LABELS_CMD (PR label names, one per line), MERGE_GATE_MAIN_RUNS_CMD (the main run list JSON).
 canon_labels() {
   if [ -n "${MERGE_GATE_LABELS_CMD:-}" ]; then eval "$MERGE_GATE_LABELS_CMD"
   else gh pr view "$pr" --repo "$repo" --json labels --jq '.labels[].name'; fi
@@ -79,32 +90,74 @@ canon_verdict() {
   [ -z "${MERGE_GATE_VIEW_CMD:-}" ] || [ -n "${MERGE_GATE_LABELS_CMD:-}" ] || return 0
   labels="$(canon_labels 2>/dev/null)" || { echo "wait:could not read the PR labels"; return 0; }
   mwf="${MERGE_GATE_MAIN_WORKFLOW:-CI}"
-  if [ "$mwf" != none ] && ! grep -qx 'fixes-main' <<<"$labels"; then
+  if [ "$mwf" != none ] && ! grep -qx 'fixes-main-red' <<<"$labels"; then
     if [ -n "${MERGE_GATE_MAIN_RUNS_CMD:-}" ]; then runs="$(eval "$MERGE_GATE_MAIN_RUNS_CMD" 2>/dev/null)" || runs=""
     else runs="$(gh run list --repo "$repo" --branch main --event push --status completed --limit 30 --json workflowName,conclusion,headSha,createdAt 2>/dev/null)" || runs=""; fi
     [ -n "$runs" ] || { echo "wait:could not read the main CI runs (red-main check fails closed)"; return 0; }
     last="$(jq -r --arg wf "$mwf" '[.[] | select(.workflowName == $wf and (.conclusion | IN("success","failure","timed_out")))] | sort_by(.createdAt) | last // empty | "\(.conclusion) \(.headSha[0:9])"' <<<"$runs" 2>/dev/null)" \
       || { echo "wait:could not parse the main CI runs"; return 0; }
     case "$last" in
-      failure*|timed_out*) echo "refuse:main is red ($mwf ${last%% *} at ${last#* }); only PRs labelled fixes-main may merge (canon M02)"; return 0 ;;
+      failure*|timed_out*) echo "refuse:main is red ($mwf ${last%% *} at ${last#* }); only PRs labelled fixes-main-red may merge (canon M02)"; return 0 ;;
     esac
   fi
-  # D05-002 Ahmad-final label on money/auth/migration paths
-  local files sens author reviewer
+  # D05-002 Ahmad-final on money/auth paths and destructive migrations
+  local files cand excl mig sens diff comments logins
   files="$(canon_run MERGE_GATE_FILES_CMD gh pr view "$pr" --repo "$repo" --json files --jq '.files[].path' 2>/dev/null)" || { echo "wait:could not read the PR files"; return 0; }
-  sens="$(grep -Eiv '[.]md$' <<<"$files" | grep -Eis "${MERGE_GATE_SENSITIVE_RE:-(^|/)(migrations?|drizzle)/|[.]sql$|(^|/)(auth|payments?|billing|refunds?|payouts?|checkout|ledger|paymob|kashier|fawry|instapay)([/.-]|$)|(^|/)(login|mfa|oauth|password|rbac)[^/]*[.](ts|tsx|js|mjs)$}" | head -3 | tr '\n' ' ')"
-  if [ -n "$sens" ] && ! grep -qx 'needs-ahmad' <<<"$labels"; then
-    echo "refuse:PR touches money/auth/migration paths ($sens) and lacks the needs-ahmad label, Ahmad's stamp (canon D05-002)"; return 0
+  excl='^((apps|packages|services|libs?)/[^/]+/)?(tests?|__tests__|__fixtures__|fixtures|docs?)/|[.](md|mdx|txt)$|[.](test|spec)[.][A-Za-z]+$'
+  files="$(grep -Eiv "$excl" <<<"$files")"
+  cand="$(grep -Eis "${MERGE_GATE_SENSITIVE_RE:-(^|/)(auth|payments?|billing|refunds?|payouts?|checkout|ledger|paymob|kashier|fawry|instapay)([/.-]|$)|(^|/)(login|mfa|oauth|password|rbac)[^/]*[.](ts|tsx|js|mjs)$}" <<<"$files")"
+  mig="$(grep -Eis '(^|/)(migrations?|drizzle)/|[.]sql$' <<<"$files")"
+  sens="$cand"
+  if [ -n "$mig" ]; then
+    diff="$(canon_run MERGE_GATE_DIFF_CMD gh pr diff "$pr" --repo "$repo" 2>/dev/null)" || diff=""
+    # a migration file is non-sensitive only when its diff section exists, ADDS lines, is not a delete/rename, and its added statements hold no DROP / RENAME /
+    # TRUNCATE and no DELETE FROM / UPDATE ... SET without a WHERE (unreadable diff = sensitive)
+    sens="$(printf '%s\n%s\n' "$cand" "$(while IFS= read -r m; do
+      [ -n "$m" ] || continue
+      grep -qF "b/$m" <<<"$diff" || { echo "$m"; continue; }
+      all="$(awk -v f="$m" '/^diff --git /{on=($0 ~ (" b/" f "$"))} on{print}' <<<"$diff")"
+      add="$(grep -E '^\+' <<<"$all" | grep -Ev '^\+\+\+')"
+      stm="$(printf '%s' "$add" | sed 's/^+//' | tr '\n' ' ' | tr ';' '\n')"
+      # DELETE FROM / UPDATE ... SET statements, then those without a WHERE (captured, not piped into grep -q: empty input must not count as a hit)
+      dml="$(grep -Ei '\b(DELETE[[:space:]]+FROM|UPDATE[[:space:]]+[^[:space:]]+[[:space:]]+SET)\b' <<<"$stm" || true)"
+      nowhere=""
+      [ -z "$dml" ] || nowhere="$(grep -Eiv '\bWHERE\b' <<<"$dml" || true)"
+      if [ -z "$add" ] || grep -Eq '^(deleted file mode|rename from|rename to)' <<<"$all" || grep -Eiq '\b(DROP|RENAME|TRUNCATE)\b' <<<"$add" \
+         || [ -n "$nowhere" ]; then echo "$m"; fi
+    done <<<"$mig")" | sed '/^$/d')"
   fi
-  # D05-002 reviewer session is never the author session
+  sens="$(sed '/^$/d' <<<"$sens" | sort -u | head -20 | tr '\n' ' ')"
+  if [ -n "$sens" ]; then
+    if ! grep -qx 'needs-ahmad' <<<"$labels"; then
+      echo "refuse:PR touches money/auth paths or a destructive migration ($sens) and lacks the needs-ahmad label, Ahmad's stamp (canon D05-002)"; return 0
+    fi
+    logins="${MERGE_GATE_APPROVAL_LOGINS:-}"
+    [ -n "$logins" ] || { echo "refuse:no approval login is configured (MERGE_GATE_APPROVAL_LOGINS empty), so needs-ahmad cannot be satisfied (fails closed)"; return 0; }
+    comments="$(canon_run MERGE_GATE_COMMENTS_CMD gh pr view "$pr" --repo "$repo" --json comments --jq '[.comments[] | {login: .author.login, body: .body}]' 2>/dev/null)" \
+      || { echo "wait:could not read the PR comments (approval check fails closed)"; return 0; }
+    hd="$(printf '%s' "${sha:-$want}" | cut -c1-7)"
+    if ! jq -e --arg l "$logins" --arg h "$hd" '[.[]? | select((.login as $u | ($l | split(",") | index($u))) and ([.body | split("\n")[] | select(test("^Approval-Entry: (REG|DEC|RULING|STAMP)-[A-Za-z0-9._-]+ quote: \"[^\"]{12,}\" head=" + $h + "[[:space:]]*$"))] | length > 0))] | length > 0' <<<"${comments:-[]}" >/dev/null 2>&1; then
+      echo "refuse:needs-ahmad is on, but no comment from [$logins] has the line 'Approval-Entry: <REG|DEC-id> quote: \"<Ahmad's words, 12+ chars>\" head=$hd' for THIS head (files: $sens) (canon D05-002, rule 11)"; return 0
+    fi
+  fi
+  # D05-002 reviewer session is never the author session (fail closed)
   # gh status is checked on the capture itself (a pipe to sed would hide a failing gh and read as "no session" = pass): fail closed.
-  local araw rraw
+  local araw rraw author reviewer
   araw="$(canon_run MERGE_GATE_AUTHOR_SESSION_CMD gh pr view "$pr" --repo "$repo" --json commits --jq '.commits[-1].messageBody' 2>/dev/null)" \
     || { echo "wait:could not read the head commit (author session check fails closed)"; return 0; }
   rraw="$(canon_run MERGE_GATE_REVIEW_SESSION_CMD gh api "repos/$repo/commits/${sha:-$want}/statuses" --jq '[.[] | select(.context == "controller/review")][0].description // ""' 2>/dev/null)" \
     || { echo "wait:could not read the review artifact (reviewer separation check fails closed)"; return 0; }
+  if [ -n "$rraw" ] && ! grep -q 'session=[^ ]' <<<"$rraw"; then
+    echo "refuse:the controller/review status on the head sha has no session=<id>, so reviewer != author cannot be checked (fails closed, canon D05-002)"; return 0
+  fi
+  if [ -z "$rraw" ] && [ -n "$sens" ]; then
+    echo "wait:no controller/review status on the head sha for a sensitive-path PR ($sens): a review with session=<id> is required (canon D05-002)"; return 0
+  fi
   author="$(sed -n 's/^Claude-Session:[[:space:]]*//p' <<<"$araw" | tail -1 | sed 's#.*/##; s/[[:space:]]*$//')"
   reviewer="$(sed -n 's/.*session=\([^ ]*\).*/\1/p' <<<"$rraw" | head -1 | sed 's#.*/##')"
+  if [ -z "$author" ] && [ -n "$sens" ]; then
+    echo "refuse:the head commit of a sensitive-path PR has no Claude-Session trailer, so reviewer != author cannot be proven (fails closed, files: $sens) (canon D05-002)"; return 0
+  fi
   if [ -n "$author" ] && [ "$author" = "$reviewer" ]; then
     echo "refuse:the review artifact session ($reviewer) is the author session (Claude-Session trailer); the reviewer is never the author (canon D05-002)"; return 0
   fi

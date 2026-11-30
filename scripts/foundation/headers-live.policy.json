@@ -1,0 +1,39 @@
+{
+  "_note": "Payments: a store uses ONE gateway, so the frame-src need is satisfied by any of Paymob/Kashier/Fawry; a page that embeds a payment frame with none of them fails. frameAncestorsAllow is per host class (storefront classes may be framed by the builder preview: the real origin lives in ebda-store apps/web/src/lib/csp.ts frameAncestors() (env STOREFRONT_FRAME_ANCESTORS, production default https://store.ebda.app) and apps/web/src/builder/preview/allowed-parent-origins.ts. TODO verified:false: confirm the production env value, and note a custom-domain store is framed by the same origin. Per host class security-header policy + third-party CSP allowlist for ops/headers-live.mjs (canon D09-045, D07-011, Decision 45). The third-party origins are the fixture of what Ebda uses; confirm each against the live product before relying on it (verified:false until then).",
+  "classes": {
+    "slug-host": { "csp": "enforced", "hsts": { "minAge": 31536000 }, "frameAncestorsAllow": ["'self'", "'none'", "https://store.ebda.app"], "frameAncestorsVerified": false, "uses": ["posthog", "meta-pixel", "sentry", "cloudflare-insights", "fonts", "maps", "viewer-3d", "payments"] },
+    "custom-domain": { "csp": "enforced", "hsts": { "minAge": 31536000 }, "frameAncestorsAllow": ["'self'", "'none'", "https://store.ebda.app"], "frameAncestorsVerified": false, "uses": ["posthog", "meta-pixel", "sentry", "cloudflare-insights", "fonts", "maps", "viewer-3d", "payments"] },
+    "myebda": { "csp": "enforced", "hsts": { "minAge": 31536000 }, "frameAncestorsAllow": ["'self'", "'none'"], "uses": ["posthog", "sentry", "cloudflare-insights", "fonts", "payments"] },
+    "admin": { "csp": "enforced", "hsts": { "minAge": 31536000, "includeSubDomains": true }, "frameAncestorsAllow": ["'none'"], "uses": ["posthog", "sentry", "cloudflare-insights", "fonts"] },
+    "accounts": { "csp": "enforced", "hsts": { "minAge": 31536000, "includeSubDomains": true }, "frameAncestorsAllow": ["'none'"], "uses": ["posthog", "sentry", "cloudflare-insights", "fonts"] },
+    "embed": { "csp": "report-only-ok", "hsts": { "minAge": 31536000 }, "frameAncestorsAllow": ["*"], "uses": ["posthog", "sentry"] }
+  },
+  "requiredHeaders": { "x-content-type-options": "nosniff", "referrer-policy": "*" },
+  "thirdParties": {
+    "posthog": { "verified": false, "needs": [
+      { "directive": "script-src", "anyOf": ["https://us-assets.i.posthog.com", "https://eu-assets.i.posthog.com", "https://*.i.posthog.com"] },
+      { "directive": "connect-src", "anyOf": ["https://us.i.posthog.com", "https://eu.i.posthog.com", "https://*.i.posthog.com"] } ] },
+    "meta-pixel": { "verified": false, "needs": [
+      { "directive": "script-src", "anyOf": ["https://connect.facebook.net"] },
+      { "directive": "connect-src", "anyOf": ["https://www.facebook.com", "https://connect.facebook.net"] },
+      { "directive": "img-src", "anyOf": ["https://www.facebook.com"] } ] },
+    "sentry": { "verified": false, "needs": [
+      { "directive": "connect-src", "anyOf": ["https://*.ingest.sentry.io", "https://*.sentry.io"] } ] },
+    "cloudflare-insights": { "verified": false, "needs": [
+      { "directive": "script-src", "anyOf": ["https://static.cloudflareinsights.com"] },
+      { "directive": "connect-src", "anyOf": ["https://cloudflareinsights.com"] } ] },
+    "fonts": { "verified": false, "needs": [
+      { "directive": "font-src", "anyOf": ["'self'", "https://fonts.gstatic.com"] },
+      { "directive": "style-src", "anyOf": ["'self'", "https://fonts.googleapis.com"] } ] },
+    "maps": { "verified": false, "needs": [
+      { "directive": "frame-src", "anyOf": ["https://www.google.com", "https://maps.google.com", "https://www.openstreetmap.org"] },
+      { "directive": "img-src", "anyOf": ["https://*.tile.openstreetmap.org", "https://maps.gstatic.com", "https://maps.googleapis.com"] } ] },
+    "viewer-3d": { "verified": false, "needs": [
+      { "directive": "script-src", "anyOf": ["'self'", "https://ajax.googleapis.com", "https://unpkg.com"] },
+      { "directive": "worker-src", "anyOf": ["blob:"] },
+      { "directive": "connect-src", "anyOf": ["blob:", "data:"] } ] },
+    "payments": { "verified": false, "needs": [
+      { "directive": "frame-src", "anyOf": ["https://accept.paymob.com", "https://*.paymob.com", "https://checkout.kashier.io", "https://*.kashier.io", "https://atfawry.com", "https://*.atfawry.com"] },
+      { "directive": "form-action", "anyOf": ["'self'", "https://accept.paymob.com", "https://*.paymob.com", "https://checkout.kashier.io", "https://*.kashier.io", "https://atfawry.com", "https://*.atfawry.com"] } ] }
+  }
+}
