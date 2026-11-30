@@ -2,7 +2,8 @@ import { createExecutionContext, env as testEnv } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
 
-const env = { ...testEnv, ASSETS: { fetch: async () => new Response('<html>shell</html>', { headers: { 'content-type': 'text/html' } }) } } as never;
+// The test env carries wrangler.jsonc's vars, which turn the legacy-host redirect on; routing of the shell is tested with it off (test/canonical-host.test.ts covers the redirect).
+const env = { ...testEnv, CHAT_CANONICAL_HOST: undefined, CHAT_LEGACY_HOST: undefined, ASSETS: { fetch: async () => new Response('<html>shell</html>', { headers: { 'content-type': 'text/html' } }) } } as never;
 
 describe('deep links to the Chat shell', () => {
   it.each(['/ops', '/templates', '/wallet', '/chat/42'])('%s returns the shell, not a 404', async (path) => {

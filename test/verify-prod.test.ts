@@ -158,3 +158,71 @@ describe('the commit check waits for the rollout (run 43031631377), and only for
     expect(n).toBe(1);
   });
 });
+
+describe('verify-prod: legacy-host page redirect (CHAT_CANONICAL_HOST / CHAT_LEGACY_HOST)', () => {
+  const hosts = { canonicalHost: 'chat.test', legacyHost: 'wa.test' };
+  const CSP = "default-src 'self'; frame-ancestors 'none'";
+  const PAGES = ['/', '/inbox'];
+  /** legacy: wa.test, canonical: chat.test. Machine paths fall through to the ordinary fake deployment. */
+  function twoHosts(over: { legacyRedirect?: boolean; target?: string; canonicalCsp?: string; canonicalStatus?: number; cacheControl?: string; canonicalLoops?: boolean } = {}) {
+    const machine = fakeDeploy();
+    return async (url: string, init?: RequestInit) => {
+      const u = new URL(url);
+      if (u.host === 'wa.test' && PAGES.includes(u.pathname)) {
+        if (over.legacyRedirect === false) return new Response('<html></html>', { headers: { 'content-security-policy': CSP } });
+        return new Response(null, { status: 301, headers: { location: `https://${over.target ?? 'chat.test'}${u.pathname}${u.search}`, 'cache-control': over.cacheControl ?? 'public, max-age=300' } });
+      }
+      if (u.host === 'chat.test' && u.pathname === '/') {
+        if (over.canonicalLoops) return new Response(null, { status: 301, headers: { location: 'https://wa.test/' } });
+        return new Response('<html></html>', { status: over.canonicalStatus ?? 200, headers: over.canonicalCsp === '' ? {} : { 'content-security-policy': over.canonicalCsp ?? CSP } });
+      }
+      return machine(url, init);
+    };
+  }
+  const run = (fetchImpl: never, extra: Record<string, unknown> = {}) => runChecks({ base: 'https://wa.test', expectBrand: 'ebda', ...hosts, ...extra, fetchImpl });
+  const failing = (r: { name: string; ok: boolean | null }[]) => r.filter((c) => c.ok === false).map((c) => c.name);
+
+  it('passes: pages checked on the canonical host, redirect proven, machine path not redirected', async () => {
+    const r = await run(twoHosts() as never);
+    expect(failing(r)).toEqual([]);
+    for (const n of ['legacy page / redirects to the canonical host', 'legacy page /inbox?x=1 redirects to the canonical host', 'legacy machine path /health is not redirected', 'canonical host / answers 200 and does not redirect back', 'page security headers']) {
+      expect(r.find((c: { name: string }) => c.name === n), n).toMatchObject({ ok: true });
+    }
+  });
+
+  it('FAILS when the legacy host answers 200 (the redirect is silently off)', async () => {
+    expect(failing(await run(twoHosts({ legacyRedirect: false }) as never))).toContain('legacy page / redirects to the canonical host');
+  });
+
+  it('FAILS when the 301 goes to any other host', async () => {
+    expect(failing(await run(twoHosts({ target: 'evil.test' }) as never))).toContain('legacy page / redirects to the canonical host');
+  });
+
+  it('FAILS when the cache-control is not public, max-age=300', async () => {
+    expect(failing(await run(twoHosts({ cacheControl: 'no-store' }) as never))).toContain('legacy page / redirects to the canonical host');
+  });
+
+  it('FAILS when the canonical page has no CSP', async () => {
+    expect(failing(await run(twoHosts({ canonicalCsp: '' }) as never))).toContain('page security headers');
+  });
+
+  it('FAILS when the canonical host redirects back (a loop)', async () => {
+    expect(failing(await run(twoHosts({ canonicalLoops: true }) as never))).toContain('canonical host / answers 200 and does not redirect back');
+  });
+
+  it('vars unset: behaves exactly as before (page checked on base, no redirect checks)', async () => {
+    const r = await runChecks({ base: 'https://wa.test', expectBrand: 'ebda', fetchImpl: fakeDeploy() });
+    expect(failing(r)).toEqual([]);
+    expect(r.some((c: { name: string }) => c.name.startsWith('legacy ') || c.name.startsWith('canonical '))).toBe(false);
+  });
+
+  it('parseHostVars reads wrangler.jsonc and treats a commented line as unset (the documented rollback)', () => {
+    // @ts-expect-error plain .mjs script, no types
+    return import('../scripts/verify-prod.mjs').then(({ parseHostVars }) => {
+      expect(parseHostVars('  "CHAT_CANONICAL_HOST": "Chat.Ebda.app",\n  "CHAT_LEGACY_HOST": "wa.ebda.app",')).toEqual({ canonicalHost: 'chat.ebda.app', legacyHost: 'wa.ebda.app' });
+      expect(parseHostVars('  // "CHAT_CANONICAL_HOST": "chat.ebda.app",\n  // "CHAT_LEGACY_HOST": "wa.ebda.app",')).toEqual({ canonicalHost: undefined, legacyHost: undefined });
+      const real = require('node:fs').readFileSync('wrangler.jsonc', 'utf8');
+      expect(parseHostVars(real)).toEqual({ canonicalHost: 'chat.ebda.app', legacyHost: 'wa.ebda.app' });
+    });
+  });
+});

@@ -13,7 +13,7 @@ You open Ebda Chat with the same Ebda AI Studio account you use for Ebda Store. 
 The store owner and any team member who has been given a seat. The difference between the roles is in the [team and seats guide](14-team-members-and-seats.md). If you sign in and find nowhere to work, you have no seat yet: the owner needs to give you one.
 
 ## Sign in
-1. Open wa.ebda.app.
+1. Open chat.ebda.app.
 2. Press **Sign in**.
 3. Use your Ebda AI Studio account (the same one as Ebda Store).
 4. You land in the **Conversations** of your store.

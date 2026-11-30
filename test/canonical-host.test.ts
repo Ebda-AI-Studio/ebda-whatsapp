@@ -5,7 +5,7 @@ import { canonicalPageRedirect } from '../src/core/canonical-host';
 
 const shellFetch = async () => new Response('<html>shell</html>', { headers: { 'content-type': 'text/html' } });
 const on = { ...testEnv, ASSETS: { fetch: shellFetch }, CHAT_CANONICAL_HOST: 'chat.ebda.app', CHAT_LEGACY_HOST: 'wa.ebda.app' } as never;
-const off = { ...testEnv, ASSETS: { fetch: shellFetch } } as never;
+const off = { ...testEnv, CHAT_CANONICAL_HOST: undefined, CHAT_LEGACY_HOST: undefined, ASSETS: { fetch: shellFetch } } as never;
 const run = (env: never, url: string, init?: RequestInit) => worker.fetch!(new Request(url, init), env, createExecutionContext());
 
 describe('legacy host pages move to the canonical host', () => {
@@ -51,6 +51,10 @@ describe('machine endpoints on the legacy host are NEVER redirected', () => {
 });
 
 describe('the canonical host and the flag', () => {
+  it('the deployed config (wrangler.jsonc vars, as the test env loads them) has the redirect on', async () => {
+    const res = await run({ ...testEnv, ASSETS: { fetch: shellFetch } } as never, 'https://wa.ebda.app/wallet');
+    expect([res.status, res.headers.get('location'), res.headers.get('cache-control')]).toEqual([301, 'https://chat.ebda.app/wallet', 'public, max-age=300']);
+  });
   it('chat.ebda.app serves the shell itself, including /', async () => {
     for (const path of ['/', '/wallet', '/chat/42']) {
       const res = await run(on, `https://chat.ebda.app${path}`);
@@ -58,7 +62,7 @@ describe('the canonical host and the flag', () => {
       expect(await res.text()).toContain('shell');
     }
   });
-  it('with the vars unset nothing redirects (the default until the plan flips it)', async () => {
+  it('with the vars unset nothing redirects (the rollback state: comment both vars in wrangler.jsonc)', async () => {
     const res = await run(off, 'https://wa.ebda.app/wallet');
     expect(res.status).toBe(200);
     expect((await run(off, 'https://wa.ebda.app/')).status).toBe(200);

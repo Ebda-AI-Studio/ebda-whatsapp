@@ -131,9 +131,11 @@ it('the toast is placed with logical properties, so it is centred and padded rig
 it('the production Worker answers on wa.ebda.app as a custom domain plus an explicit zone route (WA-ROUTE-1), and its public origin is that host', () => {
   // The zone route keeps the Store's `*.ebda.app/*` and `*/*` wildcard routes from shadowing the custom domain.
   expect(cfg.routes).toEqual([{ pattern: 'wa.ebda.app', custom_domain: true }, { pattern: 'wa.ebda.app/*', zone_name: 'ebda.app' }, { pattern: 'chat.ebda.app/*', zone_name: 'ebda.app' }]);
-  // The redirect flag ships OFF: both vars stay absent until the plan's step 5.
-  expect(cfg.vars.CHAT_CANONICAL_HOST).toBeUndefined();
-  expect(cfg.vars.CHAT_LEGACY_HOST).toBeUndefined();
+  // The legacy-host page redirect is ON (plan step 5): both hosts set, different, and each one is a route this Worker owns.
+  expect(cfg.vars.CHAT_CANONICAL_HOST).toBe('chat.ebda.app');
+  expect(cfg.vars.CHAT_LEGACY_HOST).toBe('wa.ebda.app');
+  expect(cfg.vars.CHAT_CANONICAL_HOST).not.toBe(cfg.vars.CHAT_LEGACY_HOST);
+  expect(cfg.routes.map((r: { pattern: string }) => r.pattern)).toEqual(expect.arrayContaining([`${cfg.vars.CHAT_CANONICAL_HOST}/*`, `${cfg.vars.CHAT_LEGACY_HOST}/*`]));
   expect(cfg.vars.PUBLIC_BASE_URL).toBe('https://wa.ebda.app');
 });
 
