@@ -15,9 +15,9 @@
   --ebda-text-display: 30px;
   --ebda-radius-control: 12px;
   --ebda-radius-surface: 14px;
-  --ebda-control-sm: 32px;
-  --ebda-control-md: 40px;
-  --ebda-control-lg: 44px;
+  --ebda-control-sm: 44px;
+  --ebda-control-md: 44px;
+  --ebda-control-lg: 48px;
   --ebda-dur-fast: 150ms;
   --ebda-dur-base: 200ms;
   --ebda-dur-slow: 250ms;
@@ -36,7 +36,7 @@
   --ebda-cream-line: #E6E1D6;
   --ebda-cream-muted: #6B645A;
   --ebda-cream-line-strong: #CFC8B8; /* the top rule of a strip / list / table (a step above the hairline) */
-  /* Form controls: one height and one radius for inputs, selects and buttons on auth and marketing surfaces (dense admin tables keep control-md). */
+  /* Form controls: one height and one radius for inputs, selects and buttons on auth and marketing surfaces (Decision 40: every control is at least 44px; control-lg is 48px for one-handed merchant flows). */
   --ebda-control-height: 44px;
   --ebda-control-radius: 12px;
   /* Social chip (neutral ground for brand-coloured icons) and the cookie bar. */
