@@ -4,7 +4,7 @@
   --ebda-lift:  #CBA873;   /* secondary brand colour */
   --ebda-cream: #FAF8F3;   /* surfaces and UI */
   /* DS-FONT-1: ONE family, Arabic and Latin. The 2026-10-22 brand sheet's own headline and UI faces apply to the logo sheet only. */
-  --ebda-font-ui: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ebda-font-ui: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ebda-font-headline: var(--ebda-font-ui);
   --ebda-text-caption: 12px;
   --ebda-text-ui: 14px;
@@ -20,7 +20,32 @@
   --ebda-control-lg: 44px;
   --ebda-dur-fast: 150ms;
   --ebda-dur-base: 200ms;
-  --ebda-dur-slow: 300ms;
+  --ebda-dur-slow: 250ms;
   --ebda-ease: cubic-bezier(0.2, 0, 0, 1);
   --ebda-app-icon-radius: 22.37%;
+
+  /* Design language v2.1 (2026-11-30). NEW roles only: the four brand colours above keep their values. */
+  /* Night ground roles (auth pages, marketing night bands, footers). Brand night stays the page ground; surface sits one step above it. */
+  --ebda-night-surface: #121415;
+  --ebda-night-line: #2B2D2F;
+  --ebda-night-text: #F3F1EC;
+  --ebda-night-muted: #A9A49B;
+  /* Cream ground roles (merchant app, marketing reading canvas, help/docs/status). Replaces the neutral grey #FAFAFA canvas. */
+  --ebda-cream-app: var(--ebda-cream);
+  --ebda-cream-ink: #121314;
+  --ebda-cream-line: #E6E1D6;
+  --ebda-cream-muted: #6B645A;
+  --ebda-cream-line-strong: #CFC8B8; /* the top rule of a strip / list / table (a step above the hairline) */
+  /* Form controls: one height and one radius for inputs, selects and buttons on auth and marketing surfaces (dense admin tables keep control-md). */
+  --ebda-control-height: 44px;
+  --ebda-control-radius: 12px;
+  /* Social chip (neutral ground for brand-coloured icons) and the cookie bar. */
+  --ebda-chip-size: 44px;
+  --ebda-cookie-bar-z: 55;
+  /* UIUX F2: `info` is steel, not blue. Messages only; identity and role chrome use neutral surfaces. Tint = 10% of the solid. */
+  --ebda-info: #4A6076;
+  --ebda-info-tint: color-mix(in srgb, var(--ebda-info) 10%, transparent);
+  --ebda-info-ink: #33485C;
+  --ebda-info-dark: #8FA5B8;
+  --ebda-info-ink-dark: #C3D0DB;
 }

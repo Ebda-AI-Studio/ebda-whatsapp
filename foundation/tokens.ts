@@ -37,7 +37,7 @@ export function isOrange(hex: string): boolean {
  */
 export const FONT = {
   family: 'IBM Plex Sans Arabic',
-  stack: '"IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif',
+  stack: '"IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
   weights: [400, 500, 600, 700],
   subsets: ['arabic', 'latin'],
 } as const;
@@ -60,7 +60,7 @@ export const SPACE = [4, 8, 12, 16, 24, 32, 48] as const;
 export const RADIUS = { control: 12, surface: 14, pill: 9999 } as const;
 
 /** Interactive control heights in px. md is 44 on phones. */
-export const CONTROL = { sm: 32, md: 40, mdPhone: 44, lg: 44 } as const;
+export const CONTROL = { sm: 32, md: 40, mdPhone: 44, lg: 44, height: 44, radius: 12 } as const;
 export const NAV = {
   sidebar: 44,
   tab: 40,
@@ -81,7 +81,7 @@ export const ELEVATION = [
 export const MOTION = {
   fast: 150,
   base: 200,
-  slow: 300,
+  slow: 250,
   ease: 'cubic-bezier(0.2, 0, 0, 1)',
 } as const;
 
@@ -94,3 +94,42 @@ export const Z = {
   modal: 50,
   toast: 60,
 } as const;
+
+/**
+ * Design language v2.1 colour roles (docs: design/DESIGN.md). New roles only; the four brand colours in TOKENS keep their values.
+ * `night` roles are for auth pages, night bands and footers; `cream` roles for the reading canvas and merchant app. Mirrored in tokens.css.
+ */
+export const ROLES = {
+  night: { ground: TOKENS.night, surface: '#121415', line: '#2B2D2F', text: '#F3F1EC', muted: '#A9A49B' },
+  cream: { ground: TOKENS.cream, ink: '#121314', line: '#E6E1D6', lineStrong: '#CFC8B8', muted: '#6B645A' },
+} as const;
+
+/**
+ * `info` status role (UIUX F2): steel, never blue. Solid + 10% tint + `-ink` text colour; the dark pair is for dark grounds.
+ * Info is for messages only: identity and role chrome (who you are, which store) use neutral surfaces. Mirrored in tokens.css.
+ * Measured `ink` on the 10% tint: 7.76:1 on cream, 8.20:1 on white; dark 11.12:1 on night (UIUX F2, tokens.test.ts).
+ */
+export const INFO = { solid: '#4A6076', tintAlpha: 0.1, ink: '#33485C', dark: { solid: '#8FA5B8', ink: '#C3D0DB' } } as const;
+
+/** Self-hosted Plex files a product ships (fontsource file names). `fontFaceCss` is the ONE @font-face block every Ebda surface uses. */
+export const FONT_FILES = [
+  { family: 'IBM Plex Sans Arabic', subset: 'arabic', file: 'ibm-plex-sans-arabic-arabic', range: 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC' },
+  { family: 'IBM Plex Sans Arabic', subset: 'latin', file: 'ibm-plex-sans-arabic-latin', range: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD' },
+] as const;
+
+/** @font-face CSS for weights 400/500/600 (display=swap). `baseUrl` is where the product serves the woff2 files, e.g. "/fonts/". */
+export function fontFaceCss(baseUrl: string): string {
+  const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  return FONT_FILES.flatMap((f) =>
+    [400, 500, 600].map(
+      (w) =>
+        `@font-face{font-family:"${f.family}";font-style:normal;font-display:swap;font-weight:${w};src:url("${base}${f.file}-${w}-normal.woff2") format("woff2");unicode-range:${f.range};}`,
+    ),
+  ).join('\n');
+}
+
+/** Cookie bar spec (design/DESIGN.md "Cookie bar"): docked bottom, full width, never mid-screen, never over a CTA or form control. */
+export const COOKIE_BAR = { dock: 'bottom', maxLinesDesktop: 1, maxLinesPhone: 2, buttonMinHeight: 44, z: 55, maxHeightDesktop: 72, desktopMinWidth: 768 } as const;
+
+/** Product screenshots: ship 2x-3x the displayed width, never upscale a smaller source. */
+export const SCREENSHOT = { minDpr: 2, maxDpr: 3, frame: '1px hairline, radius surface, no device bezel' } as const;

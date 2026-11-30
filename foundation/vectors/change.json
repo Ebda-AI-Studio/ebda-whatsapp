@@ -1,0 +1,26 @@
+{
+  "change": [
+    { "prev": 1, "curr": 3, "locale": "en", "out": "from 1 to 3" },
+    { "prev": 1, "curr": 3, "locale": "ar", "out": "من ⁦1⁩ لـ ⁦3⁩" },
+    { "prev": 100, "curr": 150, "locale": "en", "out": "⁦+50%⁩" },
+    { "prev": 100, "curr": 150, "locale": "ar", "out": "⁦+50%⁩" },
+    { "prev": 3, "curr": 66, "locale": "en", "out": "from 3 to 66" },
+    { "prev": 10, "curr": 8, "locale": "en", "out": "⁦−20%⁩" },
+    { "prev": 10, "curr": 10, "locale": "en", "out": "0%" },
+    { "prev": 10, "curr": 109, "locale": "en", "out": "⁦+990%⁩" },
+    { "prev": 100, "curr": 1099, "locale": "en", "out": "\u2066+999%\u2069" },
+    { "prev": 10, "curr": 110, "locale": "en", "out": "from 10 to 110" },
+    { "prev": 100, "curr": 1100, "locale": "en", "out": "from 100 to 1100" },
+    { "prev": 10, "curr": 120, "locale": "en", "out": "from 10 to 120" },
+    { "prev": 9, "curr": 9, "locale": "en", "out": "from 9 to 9" },
+    { "prev": 0, "curr": 5, "locale": "en", "out": "from 0 to 5" },
+    { "prev": 10, "curr": 0, "locale": "en", "out": "⁦−100%⁩" }
+  ],
+  "rate": [
+    { "num": 3, "den": 20, "locale": "en", "out": "3 of 20" },
+    { "num": 3, "den": 20, "locale": "ar", "out": "⁦3⁩ من ⁦20⁩" },
+    { "num": 10, "den": 40, "locale": "en", "out": "25%" },
+    { "num": 1, "den": 29, "locale": "en", "out": "1 of 29" },
+    { "num": 1, "den": 30, "locale": "ar", "out": "3%" }
+  ]
+}
