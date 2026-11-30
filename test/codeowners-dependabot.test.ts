@@ -51,7 +51,7 @@ describe('CODEOWNERS', () => {
   const CRITICAL = [
     '.github/workflows/ci.yml', '.github/workflows/cf-deploy.yml', '.github/CODEOWNERS', '.github/dependabot.yml',
     'scripts/ci/deploy-change-label.mjs', 'scripts/foundation/merge-gate.sh', 'scripts/deploy.sh', 'scripts/verify-prod.mjs', 'foundation.lock.json',
-    'src/core/connectors/webhook.ts', 'src/core/billing/payments.ts', 'src/env.ts', 'wrangler.jsonc',
+    'src/core/connectors/webhook.ts', 'src/core/billing/payments.ts', 'src/core/billing/engine.ts', 'src/core/billing/refund-excess.ts', 'src/env.ts', 'wrangler.jsonc',
   ];
   it('every critical path is tracked and owned', () => {
     for (const p of CRITICAL) {
@@ -59,6 +59,11 @@ describe('CODEOWNERS', () => {
       expect(ownersOf(rules, p), p).toEqual([OWNER]);
       expect(explicit(rules, p), `${p} is only covered by the * catch-all`).toBe(true);
     }
+  });
+  it('every file under src/core/billing/ is owned individually by an explicit pattern', () => {
+    const billing = files.filter((f) => f.startsWith('src/core/billing/'));
+    expect(billing.length).toBeGreaterThan(20);
+    for (const p of billing) { expect(ownersOf(rules, p), p).toEqual([OWNER]); expect(explicit(rules, p), p).toBe(true); }
   });
   it('every migration and route file is owned', () => {
     for (const p of files.filter((f) => /^(migrations|src\/routes)\//.test(f))) expect(ownersOf(rules, p), p).toEqual([OWNER]);
