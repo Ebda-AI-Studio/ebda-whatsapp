@@ -137,11 +137,22 @@ app.onError((err, c) => {
   alert('unhandled_error', { severity: 'P1', ...(storeId ? { workspace: storeId } : {}), route: c.req.routePath, method: c.req.method, error: errClass(err) });
   return c.json({ error: 'internal' }, 500);
 });
+// Everything the Worker answers itself (API, webhook, health, tracked links) is JSON, text or a redirect: nothing may load or
+// frame it. The page policy lives in web/brands/<brand>/public/_headers (served by static assets, one per brand).
+const SECURITY_HEADERS: Record<string, string> = {
+  'strict-transport-security': 'max-age=63072000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+};
 // Page paths on the legacy host 301 to the canonical host (off until the vars are set); machine endpoints are never touched (src/core/canonical-host.ts).
 app.use('*', async (c, next) => {
   const to = canonicalPageRedirect(c.req.raw, c.env, SHELL_PATHS);
   if (to) {
     const res = c.redirect(to, 301);
+    // Returns before the security-headers middleware below (it only wraps what runs after it), so the 301 gets the same baseline headers explicitly.
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
     res.headers.set('cache-control', 'public, max-age=300'); // short: a rollback must not wait on browsers' permanent-redirect cache
     return res;
   }
@@ -160,15 +171,6 @@ for (const path of SHELL_PATHS) app.get(path, shell);
 // `/` runs Worker-first (wrangler run_worker_first) so the legacy-host redirect above sees it; it then serves the same shell the assets layer would.
 app.get('/', shell);
 app.notFound((c) => PACK.notFound?.(c.req.raw) ?? c.json({ error: 'not_found' }, 404));
-// Everything the Worker answers itself (API, webhook, health, tracked links) is JSON, text or a redirect: nothing may load or
-// frame it. The page policy lives in web/brands/<brand>/public/_headers (served by static assets, one per brand).
-const SECURITY_HEADERS: Record<string, string> = {
-  'strict-transport-security': 'max-age=63072000; includeSubDomains',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
-};
 // Defaults only: a route that chose its own (tracked links: no-referrer; media: a sandboxing CSP) keeps it.
 // A WebSocket upgrade answers 101 from the Durable Object with immutable headers; page headers mean nothing on a protocol switch.
 app.use('*', async (c, next) => {

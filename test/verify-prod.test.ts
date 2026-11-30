@@ -164,13 +164,13 @@ describe('verify-prod: legacy-host page redirect (CHAT_CANONICAL_HOST / CHAT_LEG
   const CSP = "default-src 'self'; frame-ancestors 'none'";
   const PAGES = ['/', '/inbox'];
   /** legacy: wa.test, canonical: chat.test. Machine paths fall through to the ordinary fake deployment. */
-  function twoHosts(over: { legacyRedirect?: boolean; target?: string; canonicalCsp?: string; canonicalStatus?: number; cacheControl?: string; canonicalLoops?: boolean } = {}) {
+  function twoHosts(over: { legacyRedirect?: boolean; target?: string; canonicalCsp?: string; canonicalStatus?: number; cacheControl?: string; canonicalLoops?: boolean; noRedirectHeaders?: boolean } = {}) {
     const machine = fakeDeploy();
     return async (url: string, init?: RequestInit) => {
       const u = new URL(url);
       if (u.host === 'wa.test' && PAGES.includes(u.pathname)) {
         if (over.legacyRedirect === false) return new Response('<html></html>', { headers: { 'content-security-policy': CSP } });
-        return new Response(null, { status: 301, headers: { location: `https://${over.target ?? 'chat.test'}${u.pathname}${u.search}`, 'cache-control': over.cacheControl ?? 'public, max-age=300' } });
+        return new Response(null, { status: 301, headers: { location: `https://${over.target ?? 'chat.test'}${u.pathname}${u.search}`, 'cache-control': over.cacheControl ?? 'public, max-age=300', ...(over.noRedirectHeaders ? {} : { 'strict-transport-security': 'max-age=63072000; includeSubDomains', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' }) } });
       }
       if (u.host === 'chat.test' && u.pathname === '/') {
         if (over.canonicalLoops) return new Response(null, { status: 301, headers: { location: 'https://wa.test/' } });
@@ -200,6 +200,20 @@ describe('verify-prod: legacy-host page redirect (CHAT_CANONICAL_HOST / CHAT_LEG
 
   it('FAILS when the cache-control is not public, max-age=300', async () => {
     expect(failing(await run(twoHosts({ cacheControl: 'no-store' }) as never))).toContain('legacy page / redirects to the canonical host');
+  });
+
+  it('FAILS when the 301 carries no HSTS / nosniff / referrer-policy, on that check only', async () => {
+    const r = await run(twoHosts({ noRedirectHeaders: true }) as never);
+    expect(failing(r)).toEqual(['legacy page / redirects to the canonical host', 'legacy page /inbox?x=1 redirects to the canonical host']);
+    expect(r.find((c: { name: string }) => c.name === 'legacy page / redirects to the canonical host')!.detail).toContain('missing baseline security headers');
+  });
+
+  it('FAILS with a clear line when a host var is not a bare hostname (scheme, port, path, space)', async () => {
+    for (const bad of ['https://chat.test', 'chat.test:443', 'chat.test/x', 'chat test']) {
+      const r = await run(twoHosts() as never, { canonicalHost: bad });
+      expect(failing(r), bad).toContain('CHAT_CANONICAL_HOST is a bare hostname');
+    }
+    expect(failing(await run(twoHosts() as never, { legacyHost: 'wa.test/' }))).toContain('CHAT_LEGACY_HOST is a bare hostname');
   });
 
   it('FAILS when the canonical page has no CSP', async () => {

@@ -8,7 +8,7 @@ How to use it: do the contact with a test number / test card only, copy the obse
 saw it, and if reality differs from "Expected", write a `Ruling` under the table and fix the code or the doc in the same change. Never paste a
 token, a secret, a card number or a customer's phone here: ids of objects (waba id, order id) and status words only.
 
-Preconditions for every section: `node scripts/verify-prod.mjs --base https://<host> --expect <tip of main>` ends `VERIFIED` and its `SKIP` lines
+Preconditions for every section: `node scripts/verify-prod.mjs --base https://<host> --expect <tip of main> --config wrangler.jsonc` ends `VERIFIED` and its `SKIP` lines
 are understood (docs/runbooks/rollback.md); the Worker secrets named in `docs/launch/README.md` section 7 are set; `wrangler whoami` shows the personal account.
 
 ## 1. Meta Graph API (messaging)
