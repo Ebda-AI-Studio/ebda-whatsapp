@@ -61,7 +61,7 @@ describe('deploy-change-label (money, auth, destructive migrations, infra delete
 
 describe('changedFiles on a real PR merge commit (stale base)', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'dcl-'));
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true }));
   const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: dir, GIT_CONFIG_GLOBAL: '/dev/null' } }).trim();
   const put = (cwd: string, f: string, t: string) => { mkdirSync(path.dirname(path.join(cwd, f)), { recursive: true }); writeFileSync(path.join(cwd, f), t); };
   it('lists the PR\'s own files with A/M/D status, not the files main gained after the PR base', () => {
