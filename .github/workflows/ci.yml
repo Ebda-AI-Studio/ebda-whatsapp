@@ -44,6 +44,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/foundation-drift-check.mjs
+      # Expand-only migrations (canon D07-021): fails on a migration file this PR ADDS with destructive SQL (DROP, RENAME, DELETE without WHERE, NOT NULL without DEFAULT...).
+      # A real removal ships in a later PR carrying the `destructive-migration` label. The shared guard is vendored (scripts/foundation, sha-pinned by foundation.lock.json).
+      - name: Migrations are expand-only (D07-021)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 2
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/foundation/migration-guard.mjs --base "origin/${BASE_REF}" --dir migrations
       - run: npm ci
       - run: npm run typecheck
       # CI-only: 2 workers (the shared 4.9 GB VM ran out of memory and time with the default pool); local runs keep the default.
