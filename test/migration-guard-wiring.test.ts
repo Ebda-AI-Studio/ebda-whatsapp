@@ -13,7 +13,7 @@ const ROOT = new URL('../', import.meta.url).pathname;
 const GUARD = join(ROOT, 'scripts/foundation/migration-guard.mjs');
 const run = (args: string[], labels = '') => spawnSync('node', [GUARD, ...args], { encoding: 'utf8', env: { ...process.env, PR_LABELS: labels } });
 const tmp = mkdtempSync(join(tmpdir(), 'mig-guard-'));
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => rmSync(tmp, { recursive: true }));
 const sql = (name: string, body: string) => { const f = join(tmp, name); writeFileSync(f, body); return f; };
 
 describe('the vendored guard on this repo', () => {
