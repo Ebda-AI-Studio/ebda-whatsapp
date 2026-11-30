@@ -1,7 +1,6 @@
 name: Deploy change label
-# Ruling DEPLOY-PARITY-1: no environment protection exists on this plan, so a PR that edits a deploy workflow (or the deploy
-# guard / secret list) must carry the `deploy-change` label, applied by a human after reading the diff. Re-runs when the label
-# is added or removed. Needs no secrets.
+# Decision 7 / Ruling DEPLOY-LABEL-1: a PR needs the `deploy-change` label only when it touches money, auth, a destructive migration or deletes infra
+# (list: scripts/ci/deploy-change-paths.json), applied by a human after reading the diff. Re-runs when the label is added or removed. Needs no secrets.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -28,7 +27,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-      - name: Require the deploy-change label when deploy files change
+      - name: Require the deploy-change label for money / auth / destructive migration / infra delete
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}

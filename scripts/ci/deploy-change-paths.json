@@ -1,0 +1,28 @@
+{
+  "_doc": "The ONE list behind the `deploy-change` label (Decision 7 / canon D07-008, Ruling DEPLOY-LABEL-1): a PR needs the label only when it touches money, auth, a destructive migration or deletes infrastructure. Every other change auto-deploys on green. Entries are JS regular expressions matched against repo-relative paths; test files never count.",
+  "testFile": "(^|/)(__tests__|test|tests)/|\\.(test|spec)\\.[cm]?[jt]sx?$",
+  "money": [
+    "^src/core/billing/",
+    "^src/routes/(wallet|packages|instapay|internal-instapay|orders|proof)\\.ts$",
+    "^src/core/store-link/(orders|order-store)\\.ts$"
+  ],
+  "auth": [
+    "^src/core/identity/",
+    "^src/core/(otp|otp-policy|enc-keys|enc-rotation|standalone-members|seats)\\.ts$",
+    "^src/core/meta/signature\\.ts$",
+    "^src/routes/(invitations|members)\\.ts$"
+  ],
+  "destructiveMigration": {
+    "paths": ["^migrations/.+\\.sql$"],
+    "doMigrationFiles": ["^src/core/do-migrations\\.ts$"],
+    "statement": "\\bDROP\\s+(TABLE|COLUMN|INDEX)\\b|\\bALTER\\s+TABLE\\s+\\S+\\s+(DROP|RENAME)\\b|\\bTRUNCATE\\b"
+  },
+  "infraDelete": {
+    "deletedFiles": [
+      "^wrangler\\.jsonc$",
+      "^\\.github/workflows/cf-deploy\\.yml$",
+      "^scripts/deploy\\.sh$"
+    ],
+    "removedWranglerLines": "\"(binding|database_id|bucket_name|queue|class_name|script_name)\"\\s*:"
+  }
+}
