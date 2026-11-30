@@ -1,0 +1,7 @@
+# DEPLOY-LABEL-1
+
+**Decision (Ahmad, Round 1 decision 7; canon D07-008):** auto-deploy on green with auto-rollback; the `deploy-change` label is required ONLY for money, auth, destructive migrations and infra deletes. `scripts/ci/deploy-change-label.mjs` reads one path list, `scripts/ci/deploy-change-paths.json` (billing code and money routes; identity, OTP, encryption keys, webhook signature and member/invitation paths; a new D1 migration or an added Durable Object migration line containing DROP/RENAME/TRUNCATE; a deleted wrangler config, `cf-deploy.yml` or `scripts/deploy.sh`, or a removed wrangler binding; test files never count). The old trigger (any edit to the deploy workflow, deploy script, verify-prod, wrangler.jsonc or the check itself) is dropped, as in ebda-store #1172. The required check name is unchanged ("Deploy workflow changes need the deploy-change label") so branch protection does not change.
+
+**Why it is safe to narrow:** the secret exposure the old trigger also covered stays closed by `test/deploy-workflow.test.ts` (no workflow that references `CLOUDFLARE_API_TOKEN` has a `pull_request` trigger; deploy runs only on push to main, only from `refs/heads/main`) and by the merge gate.
+
+**Supersedes** the label trigger in DEPLOY-PARITY-1 and WA-DEPLOY-2. **Evidence:** `test/deploy-change-label.test.ts`. **Cost if wrong:** a change to a path missing from the list (a new money or auth file) deploys without the human look; fix by adding its pattern to the JSON, one line.

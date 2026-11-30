@@ -3,8 +3,8 @@ name: cf-deploy
 # Ruling WA-DEPLOY-2 (replaces WA-DEPLOY-1; Ahmad 2026-11-02): ebda-whatsapp deploys from GitHub CI the same way ebda-store does. A deploy runs on every push
 # to main and on workflow_dispatch (re-deploy or recover). All of the logic (account guard, "commit is on main" guard, D1 migrations, deploy, verify incl. the
 # live commit, headers, webhooks and cron) is in scripts/deploy.sh; a failed verification fails the run and pages Telegram. CLOUDFLARE_API_TOKEN lives in the
-# `production` environment (its secrets). A PR that edits this file, scripts/deploy.sh, verify-prod or wrangler.jsonc needs Ahmad's `deploy-change` label
-# (deploy-change-label.yml, Ruling DEPLOY-PARITY-1), because the Free plan has no environment protection. No local `scripts/deploy.sh` or build from the Mac (MAC-LIGHT-1).
+# `production` environment (its secrets). Only a PR that touches money, auth, a destructive migration or deletes infra needs Ahmad's `deploy-change` label
+# (deploy-change-label.yml, Ruling DEPLOY-LABEL-1); everything else auto-deploys on green. No local `scripts/deploy.sh` or build from the Mac (MAC-LIGHT-1).
 on:
   push:
     branches: [main]
