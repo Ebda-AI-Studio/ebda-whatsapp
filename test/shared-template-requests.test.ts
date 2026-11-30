@@ -64,6 +64,18 @@ describe('GET /templates/shared', () => {
     const m = await member(2203);
     const res = await fetchWith({ SHARED_NUMBER_ENABLED: undefined })(`https://x/api/v1/stores/${m.id}/templates/shared`, { headers: { authorization: `Bearer ${await tokenFor(m.id, 600)}` } });
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not_found', message: 'feature_off' });
+    for (const path of ['templates/shared', 'templates/shared-requests']) {
+      const r = await fetchWith({ SHARED_NUMBER_ENABLED: undefined })(`https://x/api/v1/stores/${m.id}/${path}`, { headers: { authorization: `Bearer ${await tokenFor(m.id, 600)}` } });
+      expect(await r.json()).toEqual({ error: 'not_found', message: 'feature_off' });
+    }
+  });
+  it('a plain 404 (switch on, not a member) carries NO feature_off, so it is not mistaken for the switch', async () => {
+    await apiFor(W(2204));
+    await env.DB.prepare('DELETE FROM phone_numbers WHERE workspace_id = ?').bind(W(2204)).run();
+    const res = await fetchWith()(`https://x/api/v1/stores/${W(2204)}/templates/shared`, { headers: { authorization: `Bearer ${await tokenFor(W(2204), 600)}` } });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not_found' });
   });
 });
 

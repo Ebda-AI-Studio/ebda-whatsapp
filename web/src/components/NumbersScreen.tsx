@@ -2,10 +2,11 @@ import { Check, Circle, Phone, Plus } from 'lucide-react';
 import { BRAND } from '@brand';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { NumberDto, NumberNoticeDto, SharedNumberDto } from '../../../src/core/api/contract';
-import { ApiError } from '../data/api';
+import { ApiError, isFeatureOff } from '../data/api';
 import type { InboxSource, NumbersApi } from '../data/source';
 import { num, type Lang, type Strings } from '../i18n';
 import { SignupStopped, launchEmbeddedSignup, prepareEmbeddedSignup } from '../lib/embedded-signup';
+import { productName } from '../lib/format';
 import { useFocusOn } from '../lib/useFocusOn';
 import { useLoad } from '../lib/useLoad';
 import { dateTime } from './CampaignsScreen';
@@ -26,7 +27,10 @@ function stateOf(n: NumberDto): 'active' | 'pending' | 'failed' | 'locked' | 'di
 }
 
 export function NumbersScreen({ t, lang, source, api }: Props) {
-  const list = useCallback(() => api.list(), [api]);
+  const [off, setOff] = useState(false); // the server says numbers are not open yet (feature_off): a calm state, not a load error
+  const list = useCallback(async () => {
+    try { return await api.list(); } catch (e) { if (isFeatureOff(e)) { setOff(true); return []; } throw e; }
+  }, [api]);
   const { data: items, setData: setItems, error: loadFailed, reload: load } = useLoad<NumberDto[]>(list);
   const [notices, setNotices] = useState<NumberNoticeDto[]>([]);
   const [busy, setBusy] = useState(false);
@@ -89,6 +93,20 @@ export function NumbersScreen({ t, lang, source, api }: Props) {
       setBusy(false);
     }
   };
+
+  if (off) {
+    return (
+      <main className="screen" aria-labelledby="numbers-title">
+        <header className="screen-head">
+          <Phone size={20} aria-hidden style={{ color: 'var(--gold-ink)' }} />
+          <h1 id="numbers-title">{t.numbersTitle}</h1>
+        </header>
+        <EmptyState icon={<Phone size={22} />} title={t.featureOffTitle} body={t.numbersOffBody(productName(lang))} />
+        {/* The shared number is its own switch: it hides itself when that one is off too, and shows the join form when it is on. */}
+        {owner && <div className="settings wide numbers-layout"><SharedCard t={t} api={api} /></div>}
+      </main>
+    );
+  }
 
   const replace = (n: NumberDto) => setItems((xs) => xs?.map((x) => (x.phoneNumberId === n.phoneNumberId ? n : x)) ?? null);
   const anyActive = !!items?.some((n) => n.status === 'active');

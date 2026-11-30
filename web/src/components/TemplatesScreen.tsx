@@ -1,10 +1,10 @@
 import { FileText, Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SharedRequestDto, SharedTemplateDto, TemplateDto } from '../../../src/core/api/contract';
-import { ApiError } from '../data/api';
+import { ApiError, isFeatureOff } from '../data/api';
 import type { InboxSource, TemplatesApi } from '../data/source';
 import { num, type Lang, type Strings } from '../i18n';
-import { templateTitle } from '../lib/format';
+import { productName, templateTitle } from '../lib/format';
 import { dateTime } from './CampaignsScreen';
 import { EmptyState } from './EmptyState';
 import { LoadError } from './LoadError';
@@ -20,6 +20,7 @@ type Load =
   | { kind: 'no_number' }
   | { kind: 'shared'; templates: SharedTemplateDto[]; requests: SharedRequestDto[] }
   | { kind: 'token' }
+  | { kind: 'off' }
   | { kind: 'error' };
 type Mode = { kind: 'list' } | { kind: 'new' } | { kind: 'detail'; template: TemplateDto } | { kind: 'edit'; template: TemplateDto };
 
@@ -53,14 +54,16 @@ export function TemplatesScreen({ t, lang, source, api, onNavigate }: Props) {
           setState({ kind: 'shared', templates, requests });
           return null;
         } catch (e2) {
-          setState((s) => (s.kind === 'ok' ? s : e2 instanceof ApiError && e2.status === 404 ? next : classify(e2)));
+          // Both switches are explicitly off (the shared number says feature_off and /me said numbers are off): nothing can be connected yet, so say that instead of sending the merchant to a dead screen.
+          const off: Load = isFeatureOff(e2) && source.capabilities.numbers === false ? { kind: 'off' } : next;
+          setState((s) => (s.kind === 'ok' ? s : e2 instanceof ApiError && e2.status === 404 ? off : classify(e2)));
           return null;
         }
       }
       setState((s) => (s.kind === 'ok' ? s : next)); // a failed refresh keeps the table that is already on screen
       return null;
     }
-  }, [api]);
+  }, [api, source]);
   useEffect(() => { void load(); }, [load]);
 
   const install = useCallback(async () => {
@@ -123,6 +126,8 @@ export function TemplatesScreen({ t, lang, source, api, onNavigate }: Props) {
           : state.kind === 'error' ? <LoadError t={t} onRetry={() => { setState({ kind: 'loading' }); void load(); }} />
           : state.kind === 'shared' && api.shared ? (
             <SharedNumberTemplates t={t} lang={lang} owner={owner} shared={api.shared} templates={state.templates} requests={state.requests} onNavigate={onNavigate} onSent={() => void load()} />
+          ) : state.kind === 'off' ? (
+            <EmptyState icon={<FileText size={22} />} title={t.tplOffTitle} body={t.tplOffBody(productName(lang))} />
           ) : state.kind === 'no_number' ? (
             <EmptyState icon={<FileText size={22} />} title={t.tplNoNumberTitle} body={t.tplNoNumber} />
           ) : state.kind === 'token' ? (

@@ -14,11 +14,11 @@ function reply(c: ApiContext, r: NumberResult): Response {
   return c.json({ error: r.error, message: r.message, ...(r.number ? { number: r.number } : {}) }, r.status);
 }
 
-/** Phase 8.1: a merchant's own WhatsApp number. Every route answers 404 until EMBEDDED_SIGNUP_ENABLED is on. */
+/** Phase 8.1: a merchant's own WhatsApp number. Every route answers 404 (`message: feature_off`, so a screen can say "not available yet" instead of "load failed") until EMBEDDED_SIGNUP_ENABLED is on. */
 export const numbersRoutes = new Hono<ApiEnv>();
 
-numbersRoutes.use('/stores/:storeId/numbers', async (c, next) => (signupEnabled(c.env) ? next() : apiError(c, 404, 'not_found')));
-numbersRoutes.use('/stores/:storeId/numbers/*', async (c, next) => (signupEnabled(c.env) ? next() : apiError(c, 404, 'not_found')));
+numbersRoutes.use('/stores/:storeId/numbers', async (c, next) => (signupEnabled(c.env) ? next() : apiError(c, 404, 'not_found', 'feature_off')));
+numbersRoutes.use('/stores/:storeId/numbers/*', async (c, next) => (signupEnabled(c.env) ? next() : apiError(c, 404, 'not_found', 'feature_off')));
 
 /** Wraps a handler so a missing secret is one loud log line and a clear 503 instead of a crash. */
 async function guarded(c: ApiContext, run: (workspaceId: string) => Promise<NumberResult>, needsPlan = false): Promise<Response> {

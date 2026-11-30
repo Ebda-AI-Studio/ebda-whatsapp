@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { installSeasonalRequest } from '../core/api/contract';
 import { checkTemplateResponse, createTemplateResponse, editTemplateResponse, listTemplatesResponse, templateDraftRequest, type TemplateDto } from '../core/api/contract';
 import { listSharedRequestsResponse, listSharedTemplatesResponse, sharedRequestCreate } from '../core/api/contract';
+import { sharedEnabled } from '../core/shared/shared-number';
 import { createRequest, listRequests, sharedNumberOf, sharedTemplatesFor } from '../core/shared/shared-template-requests';
 import type { TemplateDraft } from '../core/template-draft';
 import { checkOnly, createTemplate, deleteTemplate, editTemplate, installDefaults, syncTemplates, type Failure, type TemplatesCtx } from '../core/templates-service';
@@ -110,11 +111,13 @@ export function templatesRoutes(defaults: readonly TemplateSeed[], seasonal: Rea
 
   // A store on the SHARED number (no own number): the platform's sendable templates, and asks for a new utility one. Anything else is 404.
   r.get('/stores/:storeId/templates/shared', async (c) => {
+    if (!sharedEnabled(c.env)) return apiError(c, 404, 'not_found', 'feature_off'); // the platform switch is off: say so, the screen shows "not available yet"
     if (!(await workspaceStub(c)) || !(await sharedNumberOf(c.env, c.req.param('storeId')!))) return apiError(c, 404, 'not_found');
     return c.json({ items: await sharedTemplatesFor(c.env) } satisfies z.infer<typeof listSharedTemplatesResponse>);
   });
 
   r.get('/stores/:storeId/templates/shared-requests', async (c) => {
+    if (!sharedEnabled(c.env)) return apiError(c, 404, 'not_found', 'feature_off'); // the platform switch is off: say so, the screen shows "not available yet"
     if (!(await workspaceStub(c)) || !(await sharedNumberOf(c.env, c.req.param('storeId')!))) return apiError(c, 404, 'not_found');
     return c.json({ items: await listRequests(c.env, c.req.param('storeId')!) } satisfies z.infer<typeof listSharedRequestsResponse>);
   });
@@ -123,6 +126,7 @@ export function templatesRoutes(defaults: readonly TemplateSeed[], seasonal: Rea
     if (!canManage(c)) return apiError(c, 403, 'forbidden');
     const parsed = sharedRequestCreate.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return apiError(c, 400, 'invalid_request');
+    if (!sharedEnabled(c.env)) return apiError(c, 404, 'not_found', 'feature_off'); // the platform switch is off: say so, the screen shows "not available yet"
     if (!(await workspaceStub(c)) || !(await sharedNumberOf(c.env, c.req.param('storeId')!))) return apiError(c, 404, 'not_found');
     // WA-SHARED-NOCAMP-1: marketing could never be sent from the shared number, so it is not even asked for.
     if (parsed.data.category === 'MARKETING') return apiError(c, 400, 'invalid_request', 'marketing_not_on_shared_number');
