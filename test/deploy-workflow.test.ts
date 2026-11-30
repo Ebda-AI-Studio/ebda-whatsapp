@@ -16,7 +16,7 @@ it('deploys on a push to main and on dispatch only (Ruling WA-DEPLOY-2): no pull
 it('one deploy at a time and never cancelled halfway; bounded; its own runner switch EBDA_DEPLOY_RUNS_ON, never the PR runner switch EBDA_RUNS_ON (CI-UMBRA-ON-1)', () => {
   expect(wf).toMatch(/concurrency:\n\s+group: deploy\n\s+cancel-in-progress: false/);
   expect(wf).toMatch(/timeout-minutes: \d+/);
-  expect(wf).toContain(`runs-on: \${{ fromJSON(vars.EBDA_DEPLOY_RUNS_ON || '["ebda-mac-light"]') }}`);
+  expect(wf).toContain(`runs-on: \${{ fromJSON(vars.EBDA_DEPLOY_RUNS_ON || '["ubuntu-24.04"]') }}`);
   expect(wf).not.toContain('vars.EBDA_RUNS_ON');
   expect(wf).not.toMatch(/ubuntu-latest/);
 });
