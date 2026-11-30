@@ -9,3 +9,5 @@
 **Supersedes** the hosted-fallback parts of CI-UMBRA-ON-1, WA-DEPLOY-2 and WA-CI-ON-1 (their text is left as history; Umbra is retired). Left alone on purpose, not a `runs-on`: docs/launch/README.md line 87 and 105, docs/plans/2026-10-24-phase1-foundation.md line 33.
 
 **Cost if wrong:** a job whose variable is unset waits for a Mac runner instead of running hosted; a fork PR's deploy-label check hangs until the 24 h queue timeout instead of reporting.
+
+**SUPERSEDED 2026-11-30 (canon D07-032, CI 2026-11-30):** Ebda repos are public and the Ebda Mac runners are stopped, so every `runs-on` falls back to `ubuntu-24.04` (free hosted) and `test/workflow-runner-policy.test.ts` (replacing `workflow-no-hosted-runners.test.ts`) fails on any umbra / ebda-mac / self-hosted name. The repo variables were already `["ubuntu-24.04"]` (2026-11-23), so behaviour does not change.
