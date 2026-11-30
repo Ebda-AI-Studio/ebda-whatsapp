@@ -36,6 +36,24 @@ describe('numbers screen with the feature switched off', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('numbers off but the shared number ON: the owner still gets the join card under the not-available block', async () => {
+    const base = createSampleSource().numbers!;
+    const api = sampleNumbers({ list: vi.fn(async () => { throw off(); }), shared: { ...base.shared!, status: vi.fn(async () => ({ available: true, member: false, displayName: null, displayPhone: '+20 100 555 0001', packageRequired: false })) } });
+    render(<NumbersScreen t={t} lang="ar" source={createSampleSource()} api={api} />);
+    await act(async () => undefined);
+    expect(screen.getByText(t.featureOffTitle)).toBeTruthy();
+    expect(screen.getByRole('button', { name: t.sharedJoin })).toBeTruthy();
+  });
+
+  it('numbers off and the shared number off too: no join card; staff never see it', async () => {
+    const base = createSampleSource().numbers!;
+    const api = sampleNumbers({ list: vi.fn(async () => { throw off(); }), shared: { ...base.shared!, status: vi.fn(async () => { throw off(); }) } });
+    render(<NumbersScreen t={t} lang="ar" source={createSampleSource()} api={api} />);
+    await act(async () => undefined);
+    expect(screen.getByText(t.featureOffTitle)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t.sharedJoin })).toBeNull();
+  });
+
   it('a real failure (500, or a 404 without the code) still shows the load error with a retry that reloads', async () => {
     for (const err of [new ApiError('unavailable', 503), new ApiError('not_found', 404), new Error('network')]) {
       const list = vi.fn(async () => { throw err; });
@@ -85,6 +103,13 @@ describe('templates screen with the feature switched off', () => {
       expect(screen.getByRole('button', { name: t.tplGoNumbers })).toBeTruthy();
       cleanup();
     }
+  });
+
+  it('numbers off but the shared number ON and not joined (plain 404): the prompt to Numbers stays, because Numbers offers the join card', async () => {
+    await show(noNumber(sharedFails(new ApiError('not_found', 404))), false);
+    expect(screen.getByText(t.tplNoNumberTitle)).toBeTruthy();
+    expect(screen.getByRole('button', { name: t.tplGoNumbers })).toBeTruthy();
+    expect(screen.queryByText(t.tplOffTitle)).toBeNull();
   });
 
   it('a real failure on the shared call still shows the load error', async () => {

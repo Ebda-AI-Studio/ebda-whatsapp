@@ -102,6 +102,8 @@ export function NumbersScreen({ t, lang, source, api }: Props) {
           <h1 id="numbers-title">{t.numbersTitle}</h1>
         </header>
         <EmptyState icon={<Phone size={22} />} title={t.featureOffTitle} body={t.numbersOffBody(productName(lang))} />
+        {/* The shared number is its own switch: it hides itself when that one is off too, and shows the join form when it is on. */}
+        {owner && <div className="settings wide numbers-layout"><SharedCard t={t} api={api} /></div>}
       </main>
     );
   }
