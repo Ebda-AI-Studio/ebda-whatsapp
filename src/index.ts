@@ -91,6 +91,7 @@ configureAgent({ copy: PACK.agentCopy });
 const STORE_EVENTS_QUEUE = 'ebda-wa-events';
 const SEND_DLQ_QUEUE = 'ebda-wa-send-dlq';
 
+import { canonicalPageRedirect } from './core/canonical-host';
 import { pruneAgentHealth } from './core/ai/health';
 import { pruneWorkspaceCreations } from './core/workspace-registry';
 import { WorkspaceDO as WorkspaceDOBase } from './core/workspace-do';
@@ -136,6 +137,16 @@ app.onError((err, c) => {
   alert('unhandled_error', { severity: 'P1', ...(storeId ? { workspace: storeId } : {}), route: c.req.routePath, method: c.req.method, error: errClass(err) });
   return c.json({ error: 'internal' }, 500);
 });
+// Page paths on the legacy host 301 to the canonical host (off until the vars are set); machine endpoints are never touched (src/core/canonical-host.ts).
+app.use('*', async (c, next) => {
+  const to = canonicalPageRedirect(c.req.raw, c.env, SHELL_PATHS);
+  if (to) {
+    const res = c.redirect(to, 301);
+    res.headers.set('cache-control', 'public, max-age=300'); // short: a rollback must not wait on browsers' permanent-redirect cache
+    return res;
+  }
+  await next();
+});
 // WA-404-1: the static assets no longer fall back to the inbox shell for every path (that answered 200 on any address). The one real
 // deep link is the sign-in return (web/src/data/oidc.ts CALLBACK_PATH): the Worker hands it the shell; everything else unknown is a real 404.
 app.get('/auth/callback', (c) => c.env.ASSETS.fetch(new Request(new URL('/', c.req.url), c.req.raw)));
@@ -146,6 +157,8 @@ export const SHELL_PATHS = ['/campaigns', '/templates', '/contacts', '/agent', '
 app.get('/inbox', (c) => c.redirect(`/${new URL(c.req.url).search}`, 301));
 const shell = (c: { env: Env; req: { url: string; raw: Request } }) => c.env.ASSETS.fetch(new Request(new URL('/', c.req.url), c.req.raw));
 for (const path of SHELL_PATHS) app.get(path, shell);
+// `/` runs Worker-first (wrangler run_worker_first) so the legacy-host redirect above sees it; it then serves the same shell the assets layer would.
+app.get('/', shell);
 app.notFound((c) => PACK.notFound?.(c.req.raw) ?? c.json({ error: 'not_found' }, 404));
 // Everything the Worker answers itself (API, webhook, health, tracked links) is JSON, text or a redirect: nothing may load or
 // frame it. The page policy lives in web/brands/<brand>/public/_headers (served by static assets, one per brand).

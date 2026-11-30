@@ -13,14 +13,16 @@
   // beats a custom domain, so wa.ebda.app served the Store's 404 until this explicit, more specific route existed (Ruling WA-ROUTE-1).
   "routes": [
     { "pattern": "wa.ebda.app", "custom_domain": true },
-    { "pattern": "wa.ebda.app/*", "zone_name": "ebda.app" }
+    { "pattern": "wa.ebda.app/*", "zone_name": "ebda.app" },
+    // Canonical browser host (plan 2026-11-30-chat-canonical-host). Zone route only: chat.ebda.app already resolves through the proxied wildcard record, and a custom domain would fail on that existing record. Same precedence reason as WA-ROUTE-1.
+    { "pattern": "chat.ebda.app/*", "zone_name": "ebda.app" }
   ],
   "assets": {
     "directory": "web/dist",
     "binding": "ASSETS",
     // WA-404-1: "none" (not the SPA fallback, which answered 200 on every path): an unknown path reaches the Worker, which answers the studio 404 page (src/addons/ebda/not-found.ts); /auth/callback is handed the shell by the Worker.
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/meta/*", "/kashier/*", "/health", "/t/*"]
+    "run_worker_first": ["/", "/api/*", "/meta/*", "/kashier/*", "/health", "/t/*"]
   },
   "observability": { "enabled": true },
   // Workers Trace Events -> the account Logpush job ebda-workers-trace -> R2 ebda-logs (30-day lifecycle), read with ebda-foundation
@@ -47,6 +49,8 @@
     "SUPPORT_EMAIL": "ahlan@ebda.app",
     // This Worker's public origin: tracked campaign links and Store proof links are built on it.
     "PUBLIC_BASE_URL": "https://wa.ebda.app",
+    // Legacy-host page redirect (src/core/canonical-host.ts): OFF while these two are absent. Set both ONLY after chat.ebda.app serves this Worker and accounts accepts it (plan step 5).
+    // "CHAT_CANONICAL_HOST": "chat.ebda.app", "CHAT_LEGACY_HOST": "wa.ebda.app",
     // /health fails (503, alert secret_misconfigured) unless these secrets are set and well-formed; see src/core/secrets-check.ts.
     // Launch billing (Ruling WA-INSTAPAY-LAUNCH-1): merchants pay for packages and wallet top-ups by InstaPay (receipt + operator confirm). The two card switches are ON only so the
     // package list and the Wallet screen open; with no Kashier merchant id / api key every CARD route answers 503 and the Wallet offers InstaPay alone. Kashier stays unconfigured (third-party approval).
