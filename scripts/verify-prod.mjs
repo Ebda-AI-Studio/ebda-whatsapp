@@ -4,6 +4,8 @@
 //
 // Usage: node scripts/verify-prod.mjs --base https://wa.ebda.app --expect "$(git rev-parse --short origin/main)" --brand ebda
 // --peer-health <url> is the other suite Worker's /health (Ebda Store): proves SUITE_BUYER_KEY_SECRET is equal on both by comparing a derived vector.
+// --config <wrangler.jsonc>: the ONE source of the host split. When it sets CHAT_CANONICAL_HOST + CHAT_LEGACY_HOST (uncommented), browser PAGES are checked on the canonical host,
+//   machine endpoints stay on --base (the legacy host), and the legacy-host redirect itself is proven. With either var absent (rollback) every check runs on --base as before.
 // --brand is the brand the deployment must serve: the page's /brand.json must say so and, for any brand but ebda, its CSP must name no ebda.app host.
 // Optional secrets come from the environment only (never argv, which lands in shell history):
 //   META_VERIFY_TOKEN  → runs the webhook handshake check
@@ -11,11 +13,21 @@
 //   CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (+ --cron "<expr>" --worker <name>) → prints the LIVE cron schedule and requires the expected one
 import { createHmac, randomUUID } from 'node:crypto';
 
+/** Reads the two host vars from wrangler.jsonc text; a `//` commented line does not count (that is the documented rollback). */
+export function parseHostVars(jsonc) {
+  const pick = (k) => jsonc.split('\n').map((l) => l.match(new RegExp(`^\\s*"${k}"\\s*:\\s*"([^"]+)"`))?.[1]).find(Boolean)?.trim().toLowerCase();
+  return { canonicalHost: pick('CHAT_CANONICAL_HOST'), legacyHost: pick('CHAT_LEGACY_HOST') };
+}
+
 /** @returns {Promise<{ name: string; ok: boolean | null; detail: string }[]>} ok: true = passed, false = failed, null = skipped */
-export async function runChecks({ base, expectCommit, expectBrand, peerHealth, verifyToken, appSecret, expectCron, worker, cfToken, cfAccount, fetchImpl = fetch }) {
+export async function runChecks({ base, canonicalHost, legacyHost, expectCommit, expectBrand, peerHealth, verifyToken, appSecret, expectCron, worker, cfToken, cfAccount, fetchImpl = fetch }) {
   const out = [];
   const add = (name, ok, detail) => out.push({ name, ok, detail });
   const get = (path, init) => fetchImpl(`${base}${path}`, { redirect: 'manual', ...init });
+  // Page checks go to the canonical host when the redirect is configured; otherwise to base, exactly as before.
+  const split = !!canonicalHost && !!legacyHost && canonicalHost !== legacyHost;
+  const pageBase = split ? `https://${canonicalHost}` : base;
+  const getPage = (path) => fetchImpl(`${pageBase}${path}`, { redirect: 'manual' });
 
   let health = null;
   try {
@@ -50,7 +62,7 @@ export async function runChecks({ base, expectCommit, expectBrand, peerHealth, v
   }
 
   try {
-    const res = await get('/');
+    const res = await getPage('/');
     const csp = res.headers.get('content-security-policy') ?? '';
     add('page security headers', res.ok && csp.includes("frame-ancestors 'none'"), csp ? 'csp present' : `no CSP on / (status ${res.status})`);
     if (!expectBrand) add('page CSP names no other brand', null, 'skipped: pass --brand <brand> (the brand this deployment must serve)');
@@ -63,12 +75,39 @@ export async function runChecks({ base, expectCommit, expectBrand, peerHealth, v
   if (!expectBrand) add('web build brand', null, 'skipped: pass --brand <brand>');
   else {
     try {
-      const res = await get('/brand.json');
+      const res = await getPage('/brand.json');
       const built = res.ok ? (await res.json()).brand : null;
       add('web build brand', built === expectBrand, built ? `page built for "${built}", expected "${expectBrand}"` : 'no /brand.json: the page was built before brand stamping, or is not this product\'s page');
     } catch {
       add('web build brand', false, 'no readable /brand.json');
     }
+  }
+
+  // The legacy-host redirect is proven on every deploy (only when configured): pages 301 to the SAME path+query on the canonical host and nowhere else,
+  // machine paths are not redirected, and the canonical host never redirects back. The 301 carries no HSTS/nosniff today, so none is asserted on it.
+  if (split) {
+    const legacyBase = `https://${legacyHost}`;
+    const one = async (name, fn) => { try { add(name, ...(await fn())); } catch (e) { add(name, false, `unreachable: ${e.message}`); } };
+    for (const path of ['/', '/inbox?x=1']) {
+      await one(`legacy page ${path} redirects to the canonical host`, async () => {
+        const res = await fetchImpl(`${legacyBase}${path}`, { redirect: 'manual' });
+        const loc = res.headers.get('location') ?? '';
+        const want = `https://${canonicalHost}${path}`;
+        const cc = res.headers.get('cache-control') ?? '';
+        if (res.status !== 301) return [false, `status ${res.status}, expected 301 to ${want}: the redirect is not active`];
+        if (loc !== want) return [false, `location ${loc || '(none)'}, expected ${want}`];
+        if (!/public/i.test(cc) || !/max-age=300\b/.test(cc)) return [false, `cache-control "${cc}", expected public, max-age=300`];
+        return [true, `301 to ${loc}, ${cc}`];
+      });
+    }
+    await one('legacy machine path /health is not redirected', async () => {
+      const res = await fetchImpl(`${legacyBase}/health`, { redirect: 'manual' });
+      return [res.status === 200, `status ${res.status}${res.headers.get('location') ? ` to ${res.headers.get('location')}` : ''}`];
+    });
+    await one('canonical host / answers 200 and does not redirect back', async () => {
+      const res = await getPage('/');
+      return [res.status === 200, `status ${res.status}${res.headers.get('location') ? ` to ${res.headers.get('location')}` : ''}`];
+    });
   }
 
   const challenge = randomUUID();
@@ -157,7 +196,9 @@ if (isMain) {
     console.error('usage: node scripts/verify-prod.mjs --base https://<host> [--expect <commit>] [--brand <brand>]');
     process.exit(2);
   }
-  const opts = { base: base.replace(/\/$/, ''), expectCommit: arg('--expect'), expectBrand: arg('--brand'), peerHealth: arg('--peer-health'), verifyToken: process.env.META_VERIFY_TOKEN, appSecret: process.env.META_APP_SECRET, expectCron: arg('--cron'), worker: arg('--worker'), cfToken: process.env.CLOUDFLARE_API_TOKEN, cfAccount: process.env.CLOUDFLARE_ACCOUNT_ID };
+  const cfgPath = arg('--config');
+  const hosts = cfgPath ? parseHostVars((await import('node:fs')).readFileSync(cfgPath, 'utf8')) : {};
+  const opts = { base: base.replace(/\/$/, ''), ...hosts, expectCommit: arg('--expect'), expectBrand: arg('--brand'), peerHealth: arg('--peer-health'), verifyToken: process.env.META_VERIFY_TOKEN, appSecret: process.env.META_APP_SECRET, expectCron: arg('--cron'), worker: arg('--worker'), cfToken: process.env.CLOUDFLARE_API_TOKEN, cfAccount: process.env.CLOUDFLARE_ACCOUNT_ID };
   const results = await runUntilRolledOut(() => runChecks(opts), { windowMs: Number(process.env.VERIFY_WINDOW_S ?? 180) * 1000, intervalMs: Number(process.env.VERIFY_INTERVAL_S ?? 5) * 1000, log: (m) => console.log(m) });
   for (const r of results) console.log(`${r.ok === true ? 'PASS' : r.ok === false ? 'FAIL' : 'SKIP'}  ${r.name}: ${r.detail}`);
   const failed = results.filter((r) => r.ok === false).length;

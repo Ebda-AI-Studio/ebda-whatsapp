@@ -37,4 +37,4 @@ npx wrangler d1 migrations apply ebda-wa-platform --remote
 npx wrangler deploy --var "COMMIT_SHA:${SHORT_SHA}"
 
 # 4. Prove it from the outside: the running commit must be this one, plus headers, webhooks and the LIVE cron schedule.
-node scripts/verify-prod.mjs --base https://wa.ebda.app --expect "${SHORT_SHA}" --brand ebda --cron "17 1 * * *" --worker ebda-wa
+node scripts/verify-prod.mjs --base https://wa.ebda.app --expect "${SHORT_SHA}" --brand ebda --cron "17 1 * * *" --worker ebda-wa --config wrangler.jsonc
