@@ -8,11 +8,20 @@
 #   PRE_PUSH_ACTION_PINS  script that proves every `uses:` is pinned to a 40-hex SHA (default scripts/check-action-pins.sh). It is REQUIRED: a
 #                         missing script fails the gate (a declared gate must not fail open). Set it to the empty string to opt out explicitly.
 #   PRE_PUSH_EXTRA        the product hook above; set to the empty string for none.
+# Per-repo switch (Ruling FDN-GATE-PRETTIER-1): an optional repo-root `.ebda-gate.json` with {"prettier": "changed-only" | "off"}. Default (file or
+# key absent) is changed-only, the behaviour below. "off" skips the prettier step for a repo that has no prettier config and must not be mass-reformatted;
+# it is committed config, so every push honours it (no per-push env opt-out). An unknown value or invalid JSON fails the gate. PRE_PUSH_CONFIG overrides the path.
 set -euo pipefail
 
 # Mirrors CI's client-secret-scan job: every `uses:` pinned to a 40-hex SHA.
 PINS="${PRE_PUSH_ACTION_PINS-scripts/check-action-pins.sh}"
 if [ -n "$PINS" ]; then bash "$PINS"; fi
+
+CONFIG="${PRE_PUSH_CONFIG-.ebda-gate.json}"
+PRETTIER=changed-only
+if [ -n "$CONFIG" ] && [ -f "$CONFIG" ]; then
+  PRETTIER=$(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const v=c.prettier??"changed-only";if(!["changed-only","off"].includes(v)){console.error("pre-push: "+process.argv[1]+": prettier must be changed-only or off, got "+JSON.stringify(v));process.exit(2)}console.log(v)' "$CONFIG")
+fi
 
 BASE=$(git merge-base origin/main HEAD 2>/dev/null || true)
 if [ -z "$BASE" ]; then
@@ -27,8 +36,9 @@ else
   echo "! gitleaks not installed; CI scans this range"
 fi
 
-# prettier on the changed files only
+# prettier on the changed files only (skipped when the repo's .ebda-gate.json says prettier: off)
 FILES=$(git diff --name-only --diff-filter=ACMR "$BASE"..HEAD | grep -E '\.(ts|tsx|js|jsx|json|md)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done || true)
+if [ "$PRETTIER" = off ]; then echo "- pre-push: prettier off for this repo (.ebda-gate.json)"; FILES=""; fi
 if [ -n "$FILES" ]; then printf '%s\n' "$FILES" | xargs npx prettier --check; fi
 
 EXTRA="${PRE_PUSH_EXTRA-scripts/ci/pre-push-extra.sh}"
