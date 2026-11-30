@@ -1,0 +1,5 @@
+{
+  "_doc": "Canon D07-008/D07-011: a diff that WEAKENS a deploy workflow's safety controls needs the deploy-change label. Copied from ebda-foundation v0.4.6 ci/deploy-change/weaken-paths.json and trimmed to this repo's deploy workflow. Entries are JS regular expressions on repo-relative paths.",
+  "label": "deploy-change",
+  "workflowPaths": ["^\\.github/workflows/cf-deploy\\.yml$"]
+}
