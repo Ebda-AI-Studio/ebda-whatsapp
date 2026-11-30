@@ -49,8 +49,9 @@
     "SUPPORT_EMAIL": "ahlan@ebda.app",
     // This Worker's public origin: tracked campaign links and Store proof links are built on it.
     "PUBLIC_BASE_URL": "https://wa.ebda.app",
-    // Legacy-host page redirect (src/core/canonical-host.ts): OFF while these two are absent. Set both ONLY after chat.ebda.app serves this Worker and accounts accepts it (plan step 5).
-    // "CHAT_CANONICAL_HOST": "chat.ebda.app", "CHAT_LEGACY_HOST": "wa.ebda.app",
+    // Legacy-host page redirect (src/core/canonical-host.ts, Ruling CHAT-HOST-1): ON since plan step 5 (chat.ebda.app serves this Worker, browser QA passed 2026-11-30). Rollback: comment both lines and redeploy (browsers cache the 301 for 5 minutes at most).
+    "CHAT_CANONICAL_HOST": "chat.ebda.app",
+    "CHAT_LEGACY_HOST": "wa.ebda.app",
     // /health fails (503, alert secret_misconfigured) unless these secrets are set and well-formed; see src/core/secrets-check.ts.
     // Launch billing (Ruling WA-INSTAPAY-LAUNCH-1): merchants pay for packages and wallet top-ups by InstaPay (receipt + operator confirm). The two card switches are ON only so the
     // package list and the Wallet screen open; with no Kashier merchant id / api key every CARD route answers 503 and the Wallet offers InstaPay alone. Kashier stays unconfigured (third-party approval).
