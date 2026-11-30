@@ -55,6 +55,63 @@ else
 fi
 [ -n "$required" ] && [ "$(echo "$required" | jq 'length')" -gt 0 ] || { echo "merge-gate: could not derive the required checks; refusing" >&2; exit 2; }
 
+# >>> canon-gate-checks (byte-identical in ops/merge-gate.sh and os/ops/merge-gate.sh; os/tests/os-config-parity.test.sh enforces it)
+# Canon guards evaluated on every poll that is otherwise green: prints "" (pass), "refuse:<why>" or "wait:<why>".
+#   M02 red main: the newest completed push run of workflow $MERGE_GATE_MAIN_WORKFLOW (default CI; "none" disables) on main failed or timed out
+#       => only a PR labelled fixes-main may merge. An unreadable run list waits (fail closed), an absent workflow passes.
+#   D05-002 reviewer is never the author's session: the head commit's `Claude-Session:` trailer id equals the id in the review artifact (commit status
+#       `controller/review` on the head sha, description `session=<id> ...`) => refuse. No artifact = this check passes (the money/risky gates still
+#       demand a review where it matters). A PR touching money, auth or migration paths (MERGE_GATE_SENSITIVE_RE) also needs the `needs-ahmad` label,
+#       Ahmad's stamp: he is final on money, auth and destructive changes, and no bypass label waives it.
+# test seams: MERGE_GATE_FILES_CMD (changed paths, one per line), MERGE_GATE_AUTHOR_SESSION_CMD (head commit message), MERGE_GATE_REVIEW_SESSION_CMD
+#             (the review artifact description); with MERGE_GATE_VIEW_CMD set an unset seam reads as empty. MERGE_GATE_LABELS_CMD (prints the PR label names, one per line), MERGE_GATE_MAIN_RUNS_CMD (prints the main run list JSON).
+canon_labels() {
+  if [ -n "${MERGE_GATE_LABELS_CMD:-}" ]; then eval "$MERGE_GATE_LABELS_CMD"
+  else gh pr view "$pr" --repo "$repo" --json labels --jq '.labels[].name'; fi
+}
+canon_run() { # canon_run <seam var> <gh command...>: the seam if set, empty in test mode, else the real command
+  local sv="$1"; shift
+  if [ -n "${!sv:-}" ]; then eval "${!sv}"; elif [ -n "${MERGE_GATE_VIEW_CMD:-}" ]; then return 0; else "$@"; fi
+}
+canon_verdict() {
+  local labels mwf runs last
+  # test mode: a faked PR view (MERGE_GATE_VIEW_CMD) with neither canon seam has no gh to ask; production never sets MERGE_GATE_VIEW_CMD.
+  [ -z "${MERGE_GATE_VIEW_CMD:-}" ] || [ -n "${MERGE_GATE_LABELS_CMD:-}" ] || return 0
+  labels="$(canon_labels 2>/dev/null)" || { echo "wait:could not read the PR labels"; return 0; }
+  mwf="${MERGE_GATE_MAIN_WORKFLOW:-CI}"
+  if [ "$mwf" != none ] && ! grep -qx 'fixes-main' <<<"$labels"; then
+    if [ -n "${MERGE_GATE_MAIN_RUNS_CMD:-}" ]; then runs="$(eval "$MERGE_GATE_MAIN_RUNS_CMD" 2>/dev/null)" || runs=""
+    else runs="$(gh run list --repo "$repo" --branch main --event push --status completed --limit 30 --json workflowName,conclusion,headSha,createdAt 2>/dev/null)" || runs=""; fi
+    [ -n "$runs" ] || { echo "wait:could not read the main CI runs (red-main check fails closed)"; return 0; }
+    last="$(jq -r --arg wf "$mwf" '[.[] | select(.workflowName == $wf and (.conclusion | IN("success","failure","timed_out")))] | sort_by(.createdAt) | last // empty | "\(.conclusion) \(.headSha[0:9])"' <<<"$runs" 2>/dev/null)" \
+      || { echo "wait:could not parse the main CI runs"; return 0; }
+    case "$last" in
+      failure*|timed_out*) echo "refuse:main is red ($mwf ${last%% *} at ${last#* }); only PRs labelled fixes-main may merge (canon M02)"; return 0 ;;
+    esac
+  fi
+  # D05-002 Ahmad-final label on money/auth/migration paths
+  local files sens author reviewer
+  files="$(canon_run MERGE_GATE_FILES_CMD gh pr view "$pr" --repo "$repo" --json files --jq '.files[].path' 2>/dev/null)" || { echo "wait:could not read the PR files"; return 0; }
+  sens="$(grep -Eiv '[.]md$' <<<"$files" | grep -Eis "${MERGE_GATE_SENSITIVE_RE:-(^|/)(migrations?|drizzle)/|[.]sql$|(^|/)(auth|payments?|billing|refunds?|payouts?|checkout|ledger|paymob|kashier|fawry|instapay)([/.-]|$)|(^|/)(login|mfa|oauth|password|rbac)[^/]*[.](ts|tsx|js|mjs)$}" | head -3 | tr '\n' ' ')"
+  if [ -n "$sens" ] && ! grep -qx 'needs-ahmad' <<<"$labels"; then
+    echo "refuse:PR touches money/auth/migration paths ($sens) and lacks the needs-ahmad label, Ahmad's stamp (canon D05-002)"; return 0
+  fi
+  # D05-002 reviewer session is never the author session
+  # gh status is checked on the capture itself (a pipe to sed would hide a failing gh and read as "no session" = pass): fail closed.
+  local araw rraw
+  araw="$(canon_run MERGE_GATE_AUTHOR_SESSION_CMD gh pr view "$pr" --repo "$repo" --json commits --jq '.commits[-1].messageBody' 2>/dev/null)" \
+    || { echo "wait:could not read the head commit (author session check fails closed)"; return 0; }
+  rraw="$(canon_run MERGE_GATE_REVIEW_SESSION_CMD gh api "repos/$repo/commits/${sha:-$want}/statuses" --jq '[.[] | select(.context == "controller/review")][0].description // ""' 2>/dev/null)" \
+    || { echo "wait:could not read the review artifact (reviewer separation check fails closed)"; return 0; }
+  author="$(sed -n 's/^Claude-Session:[[:space:]]*//p' <<<"$araw" | tail -1 | sed 's#.*/##; s/[[:space:]]*$//')"
+  reviewer="$(sed -n 's/.*session=\([^ ]*\).*/\1/p' <<<"$rraw" | head -1 | sed 's#.*/##')"
+  if [ -n "$author" ] && [ "$author" = "$reviewer" ]; then
+    echo "refuse:the review artifact session ($reviewer) is the author session (Claude-Session trailer); the reviewer is never the author (canon D05-002)"; return 0
+  fi
+  return 0
+}
+# <<< canon-gate-checks
+
 view() {
   if [ -n "${MERGE_GATE_VIEW_CMD:-}" ]; then eval "$MERGE_GATE_VIEW_CMD"
   else gh pr view "$pr" --repo "$repo" --json state,headRefOid,mergeable,statusCheckRollup; fi
@@ -92,6 +149,7 @@ while :; do
     CLOSED) echo "merge-gate: REFUSED PR $pr: closed without merging" >&2; exit 1 ;;
   esac
   if [ -z "$json" ]; then v="wait:could not read the PR"; else v="$(echo "$json" | evaluate)"; sha="$(echo "$json" | jq -r .headRefOid)"; fi
+  [ "$v" = ok ] && { cv="$(canon_verdict)"; [ -z "$cv" ] || v="$cv"; }   # canon guards (block above)
   case "$v" in
     ok) streak=$((streak + 1)); echo "merge-gate: PR $pr green poll $streak/$polls"
         if [ "$streak" -ge "$polls" ]; then

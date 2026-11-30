@@ -109,5 +109,77 @@
       },
       "out": "abcd"
     }
+  ],
+  "transliterate": [
+    {
+      "in": "ذهب القاهرة",
+      "out": "zhb alqahra"
+    },
+    {
+      "in": "لمّة",
+      "out": "lma"
+    },
+    {
+      "in": "أحمد وإبراهيم",
+      "out": "ahmd wabrahym"
+    },
+    {
+      "in": "شـركة",
+      "out": "shrka"
+    },
+    {
+      "in": "Amelia Aurum",
+      "out": "Amelia Aurum"
+    },
+    {
+      "in": "١٢٣",
+      "out": "١٢٣"
+    }
+  ],
+  "suggest": [
+    {
+      "in": "ذهب القاهرة",
+      "out": [
+        "zhb-alqahra",
+        "zhb-alqahra-eg",
+        "zhb-alqahra-store"
+      ]
+    },
+    {
+      "in": "Amelia Aurum",
+      "out": [
+        "amelia-aurum",
+        "amelia-aurum-eg",
+        "amelia-aurum-store"
+      ]
+    },
+    {
+      "in": "لمّة",
+      "out": [
+        "lma",
+        "lma-eg",
+        "lma-store"
+      ]
+    },
+    {
+      "in": "١٢٣",
+      "out": []
+    },
+    {
+      "in": "ءب",
+      "out": []
+    },
+    {
+      "in": "",
+      "out": []
+    },
+    {
+      "in": "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz",
+      "out": [
+        "abcdefghijklmnopqrstuvwxyzabcdefghijklmn",
+        "abcdefghijklmnopqrstuvwxyzabcdefghijk-eg",
+        "abcdefghijklmnopqrstuvwxyzabcdefgh-store"
+      ]
+    }
   ]
 }
