@@ -23,6 +23,9 @@ export type Env = {
   STORE_EVENTS?: Queue;
   /** Signs the short-lived links the Store uses to fetch a customer's payment screenshot. */
   PROOF_URL_SECRET?: string;
+  /** Canonical browser host (e.g. chat.ebda.app) and the legacy host (wa.ebda.app) whose PAGE paths 301 to it. Either unset = no redirect. See src/core/canonical-host.ts. */
+  CHAT_CANONICAL_HOST?: string;
+  CHAT_LEGACY_HOST?: string;
   /** Public origin of this Worker (no trailing slash), used in the signed links the Store fetches payment screenshots from. */
   PUBLIC_BASE_URL?: string;
   /** Workers AI: the agent's default model and the knowledge-base embeddings. Absent = the agent cannot answer (it hands off). */

@@ -11,7 +11,7 @@ it('serves the inbox SPA from web/dist; an unknown path is NOT answered with the
 
 it('keeps the API, Meta webhook, the card provider\'s webhook (/kashier/*), health and tracked links (/t/*) on the Worker', () => {
   // /kashier/* must be here: otherwise the SPA fallback answers the provider's POST with HTML and no payment is ever confirmed (iceberg C1).
-  expect(cfg.assets.run_worker_first).toEqual(['/api/*', '/meta/*', '/kashier/*', '/health', '/t/*']);
+  expect(cfg.assets.run_worker_first).toEqual(['/', '/api/*', '/meta/*', '/kashier/*', '/health', '/t/*']);
 });
 
 it('serves the SPA with security headers: CSP limited to itself and the identity host, no framing, HSTS, nosniff', () => {
@@ -130,7 +130,10 @@ it('the toast is placed with logical properties, so it is centred and padded rig
 
 it('the production Worker answers on wa.ebda.app as a custom domain plus an explicit zone route (WA-ROUTE-1), and its public origin is that host', () => {
   // The zone route keeps the Store's `*.ebda.app/*` and `*/*` wildcard routes from shadowing the custom domain.
-  expect(cfg.routes).toEqual([{ pattern: 'wa.ebda.app', custom_domain: true }, { pattern: 'wa.ebda.app/*', zone_name: 'ebda.app' }]);
+  expect(cfg.routes).toEqual([{ pattern: 'wa.ebda.app', custom_domain: true }, { pattern: 'wa.ebda.app/*', zone_name: 'ebda.app' }, { pattern: 'chat.ebda.app/*', zone_name: 'ebda.app' }]);
+  // The redirect flag ships OFF: both vars stay absent until the plan's step 5.
+  expect(cfg.vars.CHAT_CANONICAL_HOST).toBeUndefined();
+  expect(cfg.vars.CHAT_LEGACY_HOST).toBeUndefined();
   expect(cfg.vars.PUBLIC_BASE_URL).toBe('https://wa.ebda.app');
 });
 
