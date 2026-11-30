@@ -5,10 +5,10 @@ import { apiError, planRequired, workspaceStub, type ApiContext, type ApiEnv } f
 
 const owner = (c: ApiContext) => c.get('storeRole') === 'owner';
 
-/** Phase 8.2: a store joins the shared platform number. Every route answers 404 until SHARED_NUMBER_ENABLED is on. */
+/** Phase 8.2: a store joins the shared platform number. Every route answers 404 (`message: feature_off`) until SHARED_NUMBER_ENABLED is on. */
 export const sharedNumberRoutes = new Hono<ApiEnv>();
-sharedNumberRoutes.use('/stores/:storeId/shared-number', async (c, next) => (sharedEnabled(c.env) ? next() : apiError(c, 404, 'not_found')));
-sharedNumberRoutes.use('/stores/:storeId/shared-number/*', async (c, next) => (sharedEnabled(c.env) ? next() : apiError(c, 404, 'not_found')));
+sharedNumberRoutes.use('/stores/:storeId/shared-number', async (c, next) => (sharedEnabled(c.env) ? next() : apiError(c, 404, 'not_found', 'feature_off')));
+sharedNumberRoutes.use('/stores/:storeId/shared-number/*', async (c, next) => (sharedEnabled(c.env) ? next() : apiError(c, 404, 'not_found', 'feature_off')));
 
 sharedNumberRoutes.get('/stores/:storeId/shared-number', async (c) => {
   if (!(await workspaceStub(c))) return apiError(c, 404, 'not_found');

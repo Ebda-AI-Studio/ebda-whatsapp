@@ -17,6 +17,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The server's explicit "this feature is switched off" (404 + message `feature_off`): a screen says "not available yet" for it. Any other failure is still a failure. */
+export const isFeatureOff = (e: unknown): boolean => e instanceof ApiError && e.status === 404 && e.detail === 'feature_off';
+
 type Opts = {
   baseUrl: string; storeId: string; getToken: () => Promise<string>;
   fetchImpl?: typeof fetch; userNames: Record<string, string>; currentUserId: string;

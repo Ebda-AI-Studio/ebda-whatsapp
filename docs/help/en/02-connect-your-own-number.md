@@ -17,6 +17,8 @@ capabilities:
 
 You can connect your own WhatsApp number so customers see your business name. The connection happens inside Ebda Chat using Meta's official flow (Embedded Signup).
 
+> If the Numbers page says "This is not available yet", connecting numbers is not open on your account yet. There is nothing you need to do, and the connect button will appear there as soon as it opens.
+
 There are two ways, and Meta shows you the choice during the flow:
 
 - **Keep using the WhatsApp Business app on the same number (recommended).** Your number stays in the WhatsApp Business app on your phone, and Ebda Chat works next to it. You answer from the app or from Ebda Chat, and both see the same conversations. You do not lose anything.

@@ -55,6 +55,8 @@ it('is off (404) without the switch, and a missing secret is a clear 503 that ca
   const call = (e: Record<string, unknown>) => worker.fetch(new Request(`https://x/api/v1/stores/${W(500)}/numbers`, { headers: { authorization: `Bearer ${api.token}` } }), { ...env, ...e } as typeof env, createExecutionContext());
   expect((await call({ EMBEDDED_SIGNUP_ENABLED: '0' })).status).toBe(404);
   expect((await call({ EMBEDDED_SIGNUP_ENABLED: undefined })).status).toBe(404);
+  // The 404 says WHY (feature_off), so the screen can show "not available yet" instead of a load error.
+  for (const e of [{ EMBEDDED_SIGNUP_ENABLED: '0' }, { EMBEDDED_SIGNUP_ENABLED: undefined }]) expect(await (await call(e)).json()).toEqual({ error: 'not_found', message: 'feature_off' });
   expect((await call({})).status).toBe(200);
   const post = await worker.fetch(new Request(`https://x/api/v1/stores/${W(500)}/numbers/connect`, {
     method: 'POST', headers: { authorization: `Bearer ${api.token}`, 'content-type': 'application/json' },

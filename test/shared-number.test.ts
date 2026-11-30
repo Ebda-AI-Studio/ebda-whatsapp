@@ -132,7 +132,9 @@ describe('setup', () => {
     await operatorRegister();
     const s = await store(704);
     for (const [m, p] of [['GET', '/shared-number'], ['POST', '/shared-number/join'], ['POST', '/shared-number/leave']] as const) {
-      expect((await s.call(m, p, m === 'POST' ? {} : undefined, { SHARED_NUMBER_ENABLED: undefined })).status).toBe(404);
+      const r = await s.call(m, p, m === 'POST' ? {} : undefined, { SHARED_NUMBER_ENABLED: undefined });
+      expect(r.status).toBe(404);
+      expect(await r.json()).toEqual({ error: 'not_found', message: 'feature_off' });
     }
     expect((await s.call('GET', '/me', undefined, { SHARED_NUMBER_ENABLED: undefined })).status).toBe(200);
   });
