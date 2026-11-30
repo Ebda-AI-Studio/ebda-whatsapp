@@ -9,10 +9,10 @@ it('runs on pull requests and on main, one run per PR (a newer push cancels the 
   expect(wf).toContain("group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}");
   expect(wf).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
 });
-it('the job is bounded, never runs a fork on the self-hosted runner, and falls back to the Mac label (never a hosted runner) when EBDA_RUNS_ON is unset', () => {
+it('the job is bounded, never runs a fork on a shared runner, and falls back to hosted ubuntu-24.04 (never a Mac or self-hosted label) when EBDA_RUNS_ON is unset', () => {
   expect(wf).toMatch(/timeout-minutes: \d+/);
   expect(wf).toContain('github.event.pull_request.head.repo.full_name == github.repository');
-  expect(wf).toContain("runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '[\"ebda-mac-light\"]') }}");
+  expect(wf).toContain("runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '[\"ubuntu-24.04\"]') }}");
 });
 it('no remote Actions cache: every job runs on the Mac pool, which has ~/.npm locally', () => {
   expect(wf).not.toMatch(/^\s*cache:/m);

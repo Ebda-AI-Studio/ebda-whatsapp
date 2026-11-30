@@ -28,10 +28,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     # The secrets live on the `production` environment.
     environment: production
-    # Ruling CI-UMBRA-ON-1: the production deploy has its OWN switch, EBDA_DEPLOY_RUNS_ON, separate from the PR runners'
-    # EBDA_RUNS_ON, so pointing PR jobs at the shared self-hosted VM never also moves the job that holds the production credentials.
-    # Unset = the Mac label ebda-mac-light, never a hosted runner. Durable fix: Cloudflare Workers Builds (WA-DEPLOY-3).
-    runs-on: ${{ fromJSON(vars.EBDA_DEPLOY_RUNS_ON || '["ebda-mac-light"]') }}
+    # The production deploy has its OWN switch, EBDA_DEPLOY_RUNS_ON, separate from the PR runners' EBDA_RUNS_ON, so retargeting PR jobs
+    # never also moves the job that holds the production credentials. Unset = ubuntu-24.04 (hosted, free on a public repo); no self-hosted fallback (canon D07-032).
+    runs-on: ${{ fromJSON(vars.EBDA_DEPLOY_RUNS_ON || '["ubuntu-24.04"]') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

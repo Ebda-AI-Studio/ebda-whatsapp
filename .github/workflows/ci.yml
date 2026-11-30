@@ -21,9 +21,9 @@ jobs:
     name: Typecheck, tests, audit
     # Never run code from a fork's PR on a self-hosted runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    # The Mac runner pool: the repo variable EBDA_RUNS_ON (a JSON value, e.g. ["ebda-mac-light"], not a bare label), else the Mac label itself.
-    # Never a GitHub-hosted runner (Ahmad 2026-11-16: no hosted minutes); test/workflow-no-hosted-runners.test.ts pins it.
-    runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '["ebda-mac-light"]') }}
+    # Public repo: GitHub-hosted runners are free. The repo variable EBDA_RUNS_ON (a JSON value, not a bare label), else ubuntu-24.04.
+    # No Umbra / ebda-mac / self-hosted fallback (canon D07-032); test/workflow-runner-policy.test.ts pins it.
+    runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '["ubuntu-24.04"]') }}
     # The full suite takes 19-27 min on the shared VM under load from other products' jobs (main run at 0976248: 19 min; PR #43 run 40840747987 was cut at 25 while still passing files).
     timeout-minutes: 40
     steps:
@@ -35,7 +35,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          # Remote Actions cache only on hosted runners; on Umbra ~/.npm is already local.
+          # Hosted runner: the remote Actions cache is fine.
       # Foundation drift (register row "Foundation version drift"): the vendored foundation may be one release behind, never two or
       # more for over 7 days. A GitHub read failure warns and passes (an api.github.com outage must not block every merge).
       - name: Foundation drift (vendored tag vs latest foundation tag)

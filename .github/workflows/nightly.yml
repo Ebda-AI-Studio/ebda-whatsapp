@@ -23,10 +23,9 @@ env:
 jobs:
   bench:
     name: Speed benches
-    # Ruling CI-HOSTED-1 (2026-11-02): a scheduled run is a no-op unless a self-hosted runner is configured
-    # (EBDA_RUNS_ON set); manual dispatch runs on the Mac pool too (never a hosted runner).
+    # A scheduled run is a no-op unless EBDA_RUNS_ON is set; manual dispatch runs on the same pool (fallback ubuntu-24.04).
     if: (github.event_name != 'schedule' || vars.EBDA_RUNS_ON != '')
-    runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '["ebda-mac-light"]') }}
+    runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '["ubuntu-24.04"]') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +43,7 @@ jobs:
     name: Help publication lag
     # Off until Ebda Store's import emits the same body bytes as the source (plan 1 task 18); then set the repo variable HELP_PUBLICATION_LAG=1.
     if: (github.event_name != 'schedule' || vars.EBDA_RUNS_ON != '') && vars.HELP_PUBLICATION_LAG == '1'
-    runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '["ebda-mac-light"]') }}
+    runs-on: ${{ fromJSON(vars.EBDA_RUNS_ON || '["ubuntu-24.04"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
