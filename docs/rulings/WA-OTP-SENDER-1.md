@@ -11,3 +11,5 @@
 **Residual:** per-phone throttling for platform codes lives in accounts (3 resets per address per window, IP caps); this Worker keeps no per-phone state for them, because that state would be one more place holding phone numbers. Cost if wrong: before the platform number exists nothing is sent; once it does, a caller bug that skipped accounts' throttle could send many codes at our cost to Egyptian numbers (country allow-list stays on) - add a D1 counter then.
 
 **Cost if wrong (decision):** a platform number that is delayed means no WhatsApp channel for accounts (email only, as today); using a store number instead would reopen the takeover path.
+
+**SUPERSEDED 2026-11-30 (canon D09-027, Decision 46):** WhatsApp is not a login or reset channel (Meta charges per authentication message in Egypt). The `PlatformOtp` entrypoint, `PLATFORM_OTP_*` vars, `otp.platform` capability and `test/platform-otp.test.ts` are removed; the store accounts caller is removed in ebda-store #1170. The rule above that a store's number never carries an account code still stands, now by there being no such sender at all.

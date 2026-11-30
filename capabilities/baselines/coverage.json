@@ -43,7 +43,6 @@
     "route-dangling|numbers.display-name POST /meta/webhook (phone_number_name_update)",
     "route-dangling|numbers.history-contacts-sync POST /meta/webhook (smb_app_state_sync, history)",
     "route-dangling|numbers.tier-limit POST /meta/webhook (tier update)",
-    "route-dangling|otp.platform RPC PlatformOtp.sendCode(phone, code) (internal)",
     "route-dangling|otp.toggle RPC WhatsAppOtp.sendOtp(storeId, phone, code) (internal)",
     "route-dangling|storelink.bridge-health GET /stores/:storeId/me (capabilities.codOutcome)",
     "route-dangling|system.health GET /health",

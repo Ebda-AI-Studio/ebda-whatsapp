@@ -1,13 +1,12 @@
 ---
 capabilities:
-  - otp.platform@1
   - otp.toggle@1
 ---
 
 # Verification codes on WhatsApp
 
 ## The idea
-A verification code is the code your customer receives to confirm their number (for example while signing up at your store). By default it goes by **e-mail**. It can also go on WhatsApp from your own number. There is a separate thing too: the code you receive when you sign in to your Ebda AI Studio account is sent from a number that belongs to Ebda AI Studio itself, never from your store's number.
+A verification code is the code your customer receives to confirm their number (for example while signing up at your store). By default it goes by **e-mail**. It can also go on WhatsApp from your own number. Sign-in codes for your own Ebda AI Studio account are never sent on WhatsApp: they come by e-mail or a passkey.
 
 ## Sending from your number: it must be switched on first
 - The feature is **off by default**. There is no button for it in the app today, so if you want it, write to ahlan@ebda.app and we help you switch it on for your store.
