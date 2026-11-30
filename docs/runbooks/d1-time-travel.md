@@ -27,7 +27,7 @@ Prints the current bookmark. **Write it down before any restore**: a restore ret
    - Money: every top-up or package payment between the restore point and now exists at Kashier but may be missing in D1. The daily repairs (`repairTopups`, `repairPackageOrders`, `repairInstapay`) re-grant confirmed payments; read `docs/billing.md` and watch for `topup_unknown_order` and `ledger_mirror_mismatch` (P0, `docs/runbooks/alerts/`).
    - Entitlements: the daily `reconcileEntitlements` pushes the D1 package to each workspace; watch `entitlement_push_failed`.
    - Numbers: a number connected after the restore point has a token in its workspace's history but no D1 row; the merchant reconnects it (Embedded Signup).
-6. Switch the money routes back on, redeploy, run `node scripts/verify-prod.mjs --base https://<host> --expect <tip of main>`.
+6. Switch the money routes back on, redeploy, run `node scripts/verify-prod.mjs --base https://<host> --expect <tip of main> --config wrangler.jsonc`.
 7. Undo (if the restore was wrong): `npx wrangler d1 time-travel restore ebda-wa-platform --bookmark=<the previous bookmark from step 3>`.
 
 ## Restore from the export instead (older than 30 days, or Cloudflare unavailable)

@@ -22,6 +22,20 @@ describe('legacy host pages move to the canonical host', () => {
   });
 });
 
+describe('the legacy-host 301 carries the Worker baseline security headers', () => {
+  it('has HSTS, nosniff, referrer-policy, keeps cache-control and location', async () => {
+    const res = await run(on, 'https://wa.ebda.app/wallet?x=1');
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('https://chat.ebda.app/wallet?x=1');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(res.headers.get('strict-transport-security')).toBe('max-age=63072000; includeSubDomains');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    const health = await run(on, 'https://wa.ebda.app/health');
+    expect(res.headers.get('strict-transport-security')).toBe(health.headers.get('strict-transport-security'));
+  });
+});
+
 describe('machine endpoints on the legacy host are NEVER redirected', () => {
   it.each([
     ['POST', '/meta/webhook'],

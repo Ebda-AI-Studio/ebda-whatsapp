@@ -25,9 +25,13 @@ export async function runChecks({ base, canonicalHost, legacyHost, expectCommit,
   const add = (name, ok, detail) => out.push({ name, ok, detail });
   const get = (path, init) => fetchImpl(`${base}${path}`, { redirect: 'manual', ...init });
   // Page checks go to the canonical host when the redirect is configured; otherwise to base, exactly as before.
-  const split = !!canonicalHost && !!legacyHost && canonicalHost !== legacyHost;
+  const BARE_HOST = /^[a-z0-9.-]+$/;
+  const badHosts = [['CHAT_CANONICAL_HOST', canonicalHost], ['CHAT_LEGACY_HOST', legacyHost]].filter(([, v]) => v && !BARE_HOST.test(v));
+  const split = badHosts.length === 0 && !!canonicalHost && !!legacyHost && canonicalHost !== legacyHost;
   const pageBase = split ? `https://${canonicalHost}` : base;
   const getPage = (path) => fetchImpl(`${pageBase}${path}`, { redirect: 'manual' });
+
+  for (const [k, v] of badHosts) add(`${k} is a bare hostname`, false, `"${v}" in wrangler.jsonc is not a bare hostname (lowercase letters, digits, dots, hyphens; no scheme, port or path)`);
 
   let health = null;
   try {
@@ -84,7 +88,7 @@ export async function runChecks({ base, canonicalHost, legacyHost, expectCommit,
   }
 
   // The legacy-host redirect is proven on every deploy (only when configured): pages 301 to the SAME path+query on the canonical host and nowhere else,
-  // machine paths are not redirected, and the canonical host never redirects back. The 301 carries no HSTS/nosniff today, so none is asserted on it.
+  // machine paths are not redirected, and the canonical host never redirects back. The 301 also carries the Worker's baseline security headers (src/index.ts SECURITY_HEADERS).
   if (split) {
     const legacyBase = `https://${legacyHost}`;
     const one = async (name, fn) => { try { add(name, ...(await fn())); } catch (e) { add(name, false, `unreachable: ${e.message}`); } };
@@ -97,7 +101,11 @@ export async function runChecks({ base, canonicalHost, legacyHost, expectCommit,
         if (res.status !== 301) return [false, `status ${res.status}, expected 301 to ${want}: the redirect is not active`];
         if (loc !== want) return [false, `location ${loc || '(none)'}, expected ${want}`];
         if (!/public/i.test(cc) || !/max-age=300\b/.test(cc)) return [false, `cache-control "${cc}", expected public, max-age=300`];
-        return [true, `301 to ${loc}, ${cc}`];
+        const hsts = res.headers.get('strict-transport-security') ?? '';
+        const nosniff = (res.headers.get('x-content-type-options') ?? '').toLowerCase();
+        const refpol = res.headers.get('referrer-policy') ?? '';
+        if (!/max-age=\d+/.test(hsts) || nosniff !== 'nosniff' || !refpol) return [false, `301 is missing baseline security headers (strict-transport-security "${hsts}", x-content-type-options "${nosniff}", referrer-policy "${refpol}")`];
+        return [true, `301 to ${loc}, ${cc}, hsts + nosniff + referrer-policy`];
       });
     }
     await one('legacy machine path /health is not redirected', async () => {
