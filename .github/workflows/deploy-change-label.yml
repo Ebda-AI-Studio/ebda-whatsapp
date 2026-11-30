@@ -32,3 +32,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: node scripts/ci/deploy-change-label.mjs --base "$BASE_SHA" --labels "$LABELS"
+      # Canon D07-008 / D07-011: removing or switching off the verify / rollback / health / smoke controls of the deploy workflow is the same class as the paths above.
+      # Copied from ebda-foundation v0.4.6 ci/deploy-change/weaken-guard.mjs (docs/standard/deploy-weaken-guard.md); the deploy workflow list is scripts/ci/weaken-paths.json.
+      - name: Require the deploy-change label when a deploy control is weakened
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/ci/weaken-guard.mjs --base "$BASE_SHA" --labels "$LABELS" --config scripts/ci/weaken-paths.json
