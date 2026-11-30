@@ -6,14 +6,13 @@
  * Violations are not hidden: BASELINE lists every existing one with an owner and a reason, and the test is a RATCHET both ways (a new violation fails; a fixed one fails until
  * its baseline line is deleted). Escape hatch for a single line: `/* design-allow: <rule> - <why> *\/`.
  *
- * The target-size / font-family / orange guards exist on ebda-foundation main (#222) but are not in a released tag yet; this repo vendors released tags only
- * (foundation.lock.json). Until the bump that vendors them they are skipped, loudly: the last test fails if the vendored foundation has them and this file does not run them,
- * or if the lock moves past v0.4.5 without them. Their BASELINE counts below were measured against foundation main (2026-11-30).
+ * Vendored foundation v0.4.6 carries every guard (target size, one font family, no orange included); the BASELINE counts were measured against it on 2026-11-30.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as G from '../foundation/design-guards';
+import { fontFamilyIssues, orangeIssues, targetSizeIssues } from '../foundation/design-guards';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const walk = (d: string): string[] => (existsSync(d) ? readdirSync(d).flatMap((n) => (n === 'node_modules' ? [] : statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)])) : []);
@@ -60,21 +59,10 @@ describe('design guards (vendored foundation, released tag)', () => {
   });
 });
 
-type Fn = (src: string, o?: { merchantFlow?: boolean }) => Array<{ line: number; text: string }>;
-const U = G as unknown as Record<string, Fn | undefined>;
-const HAS = typeof U.targetSizeIssues === 'function' && typeof U.fontFamilyIssues === 'function' && typeof U.orangeIssues === 'function';
-
-describe.runIf(HAS)('design guards released after v0.4.5 (target size, one font family, no orange)', () => {
-  const hits = (fn: Fn, o?: { merchantFlow?: boolean }) => Object.entries(text).flatMap(([file, s]) => fn(s, o ?? { merchantFlow: MERCHANT_FLOW.test(file) }).map((i) => ({ file, ...i })));
-  it('interactive targets are at least 44 px (48 px on merchant flows)', () => ratchet(['target-size'], count('target-size', hits(U.targetSizeIssues!))));
-  it('one font family: the Plex pair', () => ratchet(['font-family'], count('font-family', hits(U.fontFamilyIssues!))));
-  it('no orange hue', () => ratchet(['orange'], count('orange', hits(U.orangeIssues!))));
-});
-
-describe('release gate for the guards the vendored foundation does not have yet', () => {
-  it('either the vendored foundation carries target-size / font-family / orange (and the block above runs), or the lock is still v0.4.5', () => {
-    const lock = JSON.parse(readFileSync(join(ROOT, 'foundation.lock.json'), 'utf8')) as { tag: string };
-    if (HAS) return;
-    expect(lock.tag, 'foundation moved past v0.4.5 without the target-size / font-family / orange guards: re-vendor a release that has them').toBe('v0.4.5');
-  });
+describe('design guards: target size (44 px, 48 px on merchant flows), one font family, no orange', () => {
+  const hits = (fn: (src: string, o?: { merchantFlow?: boolean }) => Array<{ line: number; text: string }>) =>
+    Object.entries(text).flatMap(([file, s]) => fn(s, { merchantFlow: MERCHANT_FLOW.test(file) }).map((i) => ({ file, ...i })));
+  it('interactive targets are at least 44 px (48 px on merchant flows), or baselined', () => ratchet(['target-size'], count('target-size', hits(targetSizeIssues))));
+  it('one font family: the Plex pair', () => ratchet(['font-family'], count('font-family', hits((s) => fontFamilyIssues(s)))));
+  it('no orange hue', () => ratchet(['orange'], count('orange', hits((s) => orangeIssues(s)))));
 });
