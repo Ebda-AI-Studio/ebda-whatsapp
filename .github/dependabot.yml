@@ -1,0 +1,24 @@
+# Source: ebda-foundation docs/dependabot/ebda-whatsapp.dependabot.yml (canon D07-014).
+# Patch/minor updates arrive as ONE grouped weekly PR; majors are ignored here and done by hand. Updates merge through ops/merge-gate.sh like any PR.
+version: 2
+updates:
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: 'npm'
+    directories:
+      - '/'
+      - '/foundation'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        update-types: ['minor', 'patch']
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
