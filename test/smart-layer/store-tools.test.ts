@@ -404,6 +404,35 @@ describe('store_orders_summary: the owner\'s orders and sales from the Store', (
   });
 });
 
+describe('orders today (wa#197 regression, reopened): every phrasing reaches store_orders_summary and renders the count', () => {
+  const PHRASINGS: Array<[string, 'ar' | 'en']> = [
+    ['كام طلب النهارده؟', 'ar'], ['عندي كام اوردر انهارده؟', 'ar'], ['عدد الطلبات النهارده كام', 'ar'],
+    ['how many orders today?', 'en'], ['How many orders did I get today', 'en'],
+  ];
+  it('the tool is registered and offered for each phrasing (an unregistered tool would fail this)', () => {
+    expect(TOOLS.map((x) => x.name)).toContain('store_orders_summary');
+    expect(REGISTRY.caps.get('store.orders-summary')).toMatchObject({ status: 'live' });
+    for (const [q] of PHRASINGS) expect(selectTools(q, TOOLS, REGISTRY, { mode: 'act', untrustedInContext: false }).map((x) => x.name), q).toContain('store_orders_summary');
+  });
+  it('a store-linked workspace gets the tool call and a rendered count, never the no-tool reply', async () => {
+    let n = 7860;
+    for (const [text, locale] of PHRASINGS) {
+      const t = await workspaceFor(n++);
+      const ai = scriptedAi([{ call: { name: 'store_orders_summary', args: { period: 'today' } } }, { text: 'ok' }]);
+      configureAssistant({ ai: ai as never, help: noHelp });
+      const res = await SELF.fetch(`https://x/api/v1/stores/${t.s}/assistant/turn`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t.api.token}` }, body: JSON.stringify({ conversationId: crypto.randomUUID(), text, locale }) });
+      expect(res.status, text).toBe(200);
+      const body = (await res.json()) as { segments: Array<{ text?: string }> };
+      const said = body.segments.map((x) => x.text ?? '').join(' ');
+      expect(said, text).toContain('7');
+      expect(said, text).not.toBe(NO_STORE_METRICS.ar);
+      expect(said, text).not.toBe(NO_STORE_METRICS.en);
+      expect(ai.seen.join(' '), text).toContain('store_orders_summary');
+      expect(link.fake.lastCall('getOrdersSummary')[2], text).toEqual({ period: 'today' });
+    }
+  });
+});
+
 describe('contract pin: the limits Chat checks early are the ones the Store applies', () => {
   // The Store's owner-tools.ts exports MAX_PERCENT / MAX_FIXED_MINOR / MAX_WINDOW_DAYS / MAX_USAGE_LIMIT and pins the same literals in
   // tests/unit/wa-bridge/wa-bridge-owner-tools.test.ts (ebda-store). Change both repos together.
