@@ -1,0 +1,30 @@
+# Source: ebda-foundation docs/codeowners/ebda-whatsapp.CODEOWNERS (canon D05-044). test/codeowners-dependabot.test.ts fails if a critical path loses its owner.
+# "Require review from Code Owners" is a ruleset setting on main-protection, changed separately by Ahmad. The last matching pattern wins.
+
+*                                   @voidengineer-911
+
+# workflows, dependabot, PR template, this file (a PR cannot widen its own gate)
+/.github/                           @voidengineer-911
+
+# merge, deploy, CI and foundation scripts
+/scripts/ci/                        @voidengineer-911
+/scripts/foundation/                @voidengineer-911
+/scripts/deploy.sh                  @voidengineer-911
+/scripts/verify-prod.mjs            @voidengineer-911
+/foundation.lock.json               @voidengineer-911
+/deploy/                            @voidengineer-911
+
+# D1 migrations (expand-only, canon D07-021)
+/migrations/                        @voidengineer-911
+
+# money (wallet, top-ups, packages, refunds)
+/src/core/billing/                @voidengineer-911
+
+# webhooks, auth, money, and the model boundary (canon D09-050, D09-054)
+/src/routes/                        @voidengineer-911
+/src/**/*webhook*                   @voidengineer-911
+/src/**/*payment*                   @voidengineer-911
+/src/env.ts                         @voidengineer-911
+
+# Worker deploy config
+wrangler.jsonc                      @voidengineer-911
