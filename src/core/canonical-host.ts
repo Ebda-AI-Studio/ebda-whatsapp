@@ -1,4 +1,4 @@
-// Plan 2026-11-30-chat-canonical-host: browser PAGES live on the canonical host (chat.ebda.app); the legacy host (wa.ebda.app) keeps
+// Plan 2026-11-30-chat-canonical-host: browser PAGES live on the canonical host (CHAT_CANONICAL_HOST); the legacy host (CHAT_LEGACY_HOST) keeps
 // answering every machine endpoint with no redirect (Meta and card-provider webhooks, API callers, OAuth callbacks, signed media/proof/tracked
 // links already sent). The redirect is an ALLOW-LIST of page paths, never a deny-list of machine paths: a path nobody listed here can never be
 // redirected, so a new webhook cannot be broken by this file.
