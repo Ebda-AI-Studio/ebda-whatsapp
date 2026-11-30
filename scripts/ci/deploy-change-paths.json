@@ -4,18 +4,29 @@
   "money": [
     "^src/core/billing/",
     "^src/routes/(wallet|packages|instapay|internal-instapay|orders|proof)\\.ts$",
-    "^src/core/store-link/(orders|order-store)\\.ts$"
+    "^src/core/store-link/(orders|order-store)\\.ts$",
+    "^src/core/campaigns/wallet\\.ts$",
+    "^src/core/ai/credits\\.ts$"
   ],
   "auth": [
     "^src/core/identity/",
     "^src/core/(otp|otp-policy|enc-keys|enc-rotation|standalone-members|seats)\\.ts$",
     "^src/core/meta/signature\\.ts$",
-    "^src/routes/(invitations|members)\\.ts$"
+    "^src/routes/(invitations|members)\\.ts$",
+    "^src/routes/(operator|offboarding)\\.ts$",
+    "^src/core/(workspace-do|request-guards)\\.ts$",
+    "^src/core/numbers/token\\.ts$",
+    "^src/core/ai/secrets\\.ts$",
+    "^src/addons/ebda/(identity|otp-policy)\\.ts$"
   ],
   "destructiveMigration": {
-    "paths": ["^migrations/.+\\.sql$"],
-    "doMigrationFiles": ["^src/core/do-migrations\\.ts$"],
-    "statement": "\\bDROP\\s+(TABLE|COLUMN|INDEX)\\b|\\bALTER\\s+TABLE\\s+\\S+\\s+(DROP|RENAME)\\b|\\bTRUNCATE\\b"
+    "paths": [
+      "^migrations/.+\\.sql$"
+    ],
+    "doMigrationFiles": [
+      "^src/core/do-migrations\\.ts$"
+    ],
+    "statement": "\\bDROP\\s+(TABLE|COLUMN|INDEX|TRIGGER|VIEW)\\b|\\bALTER\\s+TABLE\\s+\\S+\\s+(DROP|RENAME)\\b|\\bTRUNCATE\\b"
   },
   "infraDelete": {
     "deletedFiles": [
@@ -24,5 +35,12 @@
       "^scripts/deploy\\.sh$"
     ],
     "removedWranglerLines": "\"(binding|database_id|bucket_name|queue|class_name|script_name)\"\\s*:"
-  }
+  },
+  "authDiffLines": [
+    {
+      "file": "^src/index\\.ts$",
+      "lines": "signature|webhook|verifyMeta|kashier|x-hub|META_APP_SECRET|requireStoreAccess",
+      "why": "src/index.ts also holds routing and health code, so it counts only when the diff touches the Meta/Kashier webhook signature verification or the store-access guard"
+    }
+  ]
 }

@@ -33,6 +33,8 @@ export function protectedChanges(changes, readAdded = () => '', removedLines = (
     }
     if (any(CONFIG.money, file)) out.push({ file, kind: 'money' });
     if (any(CONFIG.auth, file)) out.push({ file, kind: 'auth' });
+    for (const r of CONFIG.authDiffLines ?? [])
+      if (new RegExp(r.file).test(file) && new RegExp(r.lines, 'i').test(`${addedLines(file)}\n${removedLines(file)}`)) out.push({ file, kind: 'auth' });
     if (status === 'A' && any(CONFIG.destructiveMigration.paths, file) && destructive.test(readAdded(file)))
       out.push({ file, kind: 'destructive-migration' });
     // Durable Object migrations are an array in TypeScript: only the lines this PR ADDS count.
