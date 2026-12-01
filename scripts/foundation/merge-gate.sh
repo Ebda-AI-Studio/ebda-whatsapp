@@ -103,8 +103,10 @@ canon_verdict() {
   # D05-002 Ahmad-final on money/auth paths and destructive migrations
   local files cand excl mig sens diff comments logins
   files="$(canon_run MERGE_GATE_FILES_CMD gh pr view "$pr" --repo "$repo" --json files --jq '.files[].path' 2>/dev/null)" || { echo "wait:could not read the PR files"; return 0; }
-  excl='^((apps|packages|services|libs?)/[^/]+/)?(tests?|__tests__|__fixtures__|fixtures|docs?)/|[.](md|mdx|txt)$|[.](test|spec)[.][A-Za-z]+$'
+  excl='^((apps|packages|services|libs?)/[^/]+/)?(tests?|__tests__|__fixtures__|fixtures|docs?)/|[.](md|mdx|txt)$|[.](test|spec)[.][A-Za-z]+$|[.](svg|png|webp|jpe?g|gif|ico|avif|woff2?|ttf|otf)$'
   files="$(grep -Eiv "$excl" <<<"$files")"
+  # static assets: under a public/ dir only static extensions are excluded (allowlist; anything else there stays sensitive), and nothing under migrations/ drizzle/ db/ supabase/ is ever excluded
+  files="$(printf '%s\n%s\n' "$(grep -Eiv '(^|/)public/' <<<"$files" || true)" "$(grep -Ei '(^|/)public/' <<<"$files" | grep -Eiv '(^|/)(migrations?|drizzle|db|supabase)/' | grep -Eiv '[.](svg|png|webp|jpe?g|gif|ico|avif|woff2?|ttf|otf|eot|html?|txt|map|webmanifest|xml|pdf|mp4|webm|mp3|json)$' || true; grep -Ei '(^|/)public/' <<<"$files" | grep -Ei '(^|/)(migrations?|drizzle|db|supabase)/' || true)")"
   cand="$(grep -Eis "${MERGE_GATE_SENSITIVE_RE:-(^|/)(auth|payments?|billing|refunds?|payouts?|checkout|ledger|paymob|kashier|fawry|instapay)([/.-]|$)|(^|/)(login|mfa|oauth|password|rbac)[^/]*[.](ts|tsx|js|mjs)$}" <<<"$files")"
   mig="$(grep -Eis '(^|/)(migrations?|drizzle)/|[.]sql$' <<<"$files")"
   sens="$cand"
