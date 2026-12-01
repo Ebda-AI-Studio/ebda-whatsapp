@@ -32,7 +32,7 @@ export const splitPolicies = (value) => String(value ?? '').split(',').map((s) =
 
 const FALLBACK = {
   'script-src': ['default-src'], 'script-src-elem': ['script-src', 'default-src'], 'script-src-attr': ['script-src', 'default-src'], 'style-src': ['default-src'], 'img-src': ['default-src'], 'font-src': ['default-src'], 'connect-src': ['default-src'],
-  'frame-src': ['child-src', 'default-src'], 'worker-src': ['child-src', 'script-src', 'default-src'], 'object-src': ['default-src'],
+  'frame-src': ['child-src', 'default-src'], 'worker-src': ['child-src', 'script-src', 'default-src'], 'object-src': ['default-src'], 'manifest-src': ['default-src'], 'child-src': ['default-src'],
 };
 
 /** Sources governing a directive after fallback, or undefined when nothing restricts it (form-action, base-uri, frame-ancestors never fall back). */
@@ -119,6 +119,33 @@ export function thirdPartyProblems(policies, uses, thirdParties) {
   return out;
 }
 
+/** Is this CSP source token first party? Keywords and data:/blob: are; an EXPLICIT ebda.app host (ebda.app, accounts.ebda.app) is; a wildcard (`*.ebda.app`), a bare
+ *  scheme (https:, wss:), `*`, localhost, an IP or any other host is not. */
+export function isFirstPartySource(tok) {
+  const t = tok.toLowerCase();
+  if (/^'[a-z-]+'$/.test(t) || /^'(?:nonce-|sha(?:256|384|512)-)[^']*'$/.test(t)) return true; // 'self' 'none' 'unsafe-*' 'strict-dynamic' nonce/hash
+  if (t === 'data:' || t === 'blob:' || t === 'filesystem:') return true;
+  if (t === '*' || /^[a-z][a-z0-9+.-]*:$/.test(t)) return false; // *, https:, http:, wss:, ws:
+  const host = hostOf(t);
+  if (!host || host.includes('*')) return false;
+  return host === 'ebda.app' || /^[a-z0-9-]+\.ebda\.app$/.test(host);
+}
+
+/** Directives a first-party-only class is checked on: every one that can pull in or send to a third party. Each is resolved through its CSP fallback (effective()), so a
+ *  `default-src https://cdn.x.com` or `default-src *` is caught under the directive it governs; form-action and base-uri do not fall back. */
+export const FIRST_PARTY_DIRECTIVES = ['script-src', 'script-src-elem', 'connect-src', 'font-src', 'frame-src', 'child-src', 'img-src', 'style-src', 'worker-src', 'manifest-src', 'form-action'];
+
+/** external sources a first-party-only class's CSP admits, per directive after fallback */
+export function externalSourceProblems(policies) {
+  const out = [];
+  for (const csp of policies) for (const d of FIRST_PARTY_DIRECTIVES) {
+    const srcs = d === 'form-action' ? csp.get(d) : effective(csp, d);
+    const ext = (srcs ?? []).filter((x) => !isFirstPartySource(x));
+    if (ext.length) out.push(`first-party-only class admits external source(s) in ${d}: ${ext.join(' ')}`);
+  }
+  return [...new Set(out)];
+}
+
 const HOPS = 3;
 async function fetchFinal(url, fetchImpl) {
   let cur = url;
@@ -154,8 +181,15 @@ export async function checkHeaders({ targets, policy, fetchImpl = fetch }) {
 
     if (policies.length) {
       const tp = thirdPartyProblems(policies, c.uses ?? [], policy.thirdParties);
-      if (!Array.isArray(c.uses) || c.uses.length === 0) tp.push(`host class "${cls}" declares no third parties (uses is empty or missing): declare them so a blocked one is caught`);
-      add('third parties not blocked', tp.length === 0, tp.length ? tp.join('; ') : `${c.uses.length} listed third party(ies) admitted`);
+      if (c.firstPartyOnly === true) {
+        // a first-party-only class declares NO third party and its CSP must not admit one (script, connect, font, frame sources)
+        if (Array.isArray(c.uses) && c.uses.length) tp.push(`host class "${cls}" is firstPartyOnly but lists uses (${c.uses.join(', ')})`);
+        tp.push(...externalSourceProblems(policies));
+        add('third parties not blocked', tp.length === 0, tp.length ? tp.join('; ') : 'first-party only: no third party declared, none admitted');
+      } else {
+        if (!Array.isArray(c.uses) || c.uses.length === 0) tp.push(`host class "${cls}" declares no third parties (uses is empty or missing): declare them so a blocked one is caught`);
+        add('third parties not blocked', tp.length === 0, tp.length ? tp.join('; ') : `${c.uses.length} listed third party(ies) admitted`);
+      }
       const fa = [...new Set(policies.flatMap((p) => p.get('frame-ancestors') ?? []))];
       const allow = c.frameAncestorsAllow ?? [];
       const bad = allow.includes('*') ? [] : fa.filter((t) => !allow.includes(t));
