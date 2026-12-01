@@ -48,4 +48,21 @@
   --ebda-info-ink: #33485C;
   --ebda-info-dark: #8FA5B8;
   --ebda-info-ink-dark: #C3D0DB;
+
+  /* FLUID-SIZING-1 (2026-12-01): fluid type + space. Every clamp() has rem bounds and a rem term, so browser zoom and the user's font size still work (never pure vw).
+     The minimum of each step equals the fixed token above (phones unchanged); the maximum is reached near 1920px. Tap targets, icons, sidebar and radii stay fixed on purpose. */
+  --ebda-fluid-text-caption: 0.75rem;
+  --ebda-fluid-text-ui: clamp(0.875rem, 0.84rem + 0.12vw, 0.9375rem);
+  --ebda-fluid-text-body: clamp(1rem, 0.95rem + 0.2vw, 1.125rem);
+  --ebda-fluid-text-title-sm: clamp(1.125rem, 1.07rem + 0.25vw, 1.25rem);
+  --ebda-fluid-text-title: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem);
+  --ebda-fluid-text-kpi: clamp(1.5rem, 1.35rem + 0.6vw, 2rem);
+  --ebda-fluid-text-display: clamp(1.875rem, 1.5rem + 1.5vw, 3rem);
+  --ebda-fluid-gutter: clamp(1rem, 0.5rem + 2vw, 2.5rem);
+  --ebda-fluid-gap: clamp(0.75rem, 0.55rem + 0.8vw, 1.5rem);
+  --ebda-fluid-section: clamp(1.5rem, 1rem + 2vw, 3rem);
+  --ebda-fluid-card-pad: clamp(1rem, 0.8rem + 0.5vw, 1.5rem);
+  /* Page widths by page type: `page-full` (lists, tables, dashboards, editors, orders) uses the whole available width; `page-reading` (long forms, settings, legal) keeps a comfortable measure. */
+  --ebda-page-full: none;
+  --ebda-page-reading: 56rem;
 }
