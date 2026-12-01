@@ -53,6 +53,27 @@ export const TYPE = {
   display: { px: 30, leading: [36, 44] },
 } as const;
 
+/** FLUID-SIZING-1: fluid type and spacing as CSS values (also `--ebda-fluid-*` in tokens.css; a test keeps them equal). Min = the fixed token (rem), max near 1920px; never pure vw. */
+export const FLUID = {
+  text: {
+    caption: '0.75rem',
+    ui: 'clamp(0.875rem, 0.84rem + 0.12vw, 0.9375rem)',
+    body: 'clamp(1rem, 0.95rem + 0.2vw, 1.125rem)',
+    titleSm: 'clamp(1.125rem, 1.07rem + 0.25vw, 1.25rem)',
+    title: 'clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem)',
+    kpi: 'clamp(1.5rem, 1.35rem + 0.6vw, 2rem)',
+    display: 'clamp(1.875rem, 1.5rem + 1.5vw, 3rem)',
+  },
+  space: {
+    gutter: 'clamp(1rem, 0.5rem + 2vw, 2.5rem)',
+    gap: 'clamp(0.75rem, 0.55rem + 0.8vw, 1.5rem)',
+    section: 'clamp(1.5rem, 1rem + 2vw, 3rem)',
+    cardPad: 'clamp(1rem, 0.8rem + 0.5vw, 1.5rem)',
+  },
+  /** Page widths: full = no cap, reading = 56rem measure. */
+  page: { full: 'none', reading: '56rem' },
+} as const;
+
 /** 4px base. */
 export const SPACE = [4, 8, 12, 16, 24, 32, 48] as const;
 

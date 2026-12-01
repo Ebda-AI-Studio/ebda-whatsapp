@@ -165,3 +165,16 @@
 .ebda-chat-out { align-self: flex-end; background: var(--ebda-night-surface); border: 1px solid var(--ebda-gold); border-end-end-radius: 4px; }
 .ebda-chat-tag { display: block; color: var(--ebda-lift); font: 500 var(--ebda-text-caption)/1.4 var(--ebda-font-ui); margin-block-end: 2px; }
 @media (max-width: 768px) { .ebda-product-panels { grid-template-columns: 1fr; } .ebda-product-panel { padding: 20px; } }
+
+/* FLUID-SIZING-1: page-width and container-query utilities. Needs tokens.css. Page level only; components size to their own container (`.ebda-cq`), not the viewport. */
+.ebda-page-full { inline-size: 100%; max-inline-size: var(--ebda-page-full); padding-inline: var(--ebda-fluid-gutter); }
+.ebda-page-reading { inline-size: 100%; max-inline-size: var(--ebda-page-reading); padding-inline: var(--ebda-fluid-gutter); }
+.ebda-page-reading.ebda-page-center { margin-inline: auto; }
+.ebda-cq { container-type: inline-size; }
+.ebda-cq-named { container-type: inline-size; container-name: ebda; }
+/* Auto-fit grid: as many columns of at least --ebda-cq-min as the container holds (no breakpoint). */
+.ebda-cq-grid { display: grid; gap: var(--ebda-fluid-gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ebda-cq-min, 18rem)), 1fr)); }
+.ebda-fluid-body { font-size: var(--ebda-fluid-text-body); }
+.ebda-fluid-title { font-size: var(--ebda-fluid-text-title); }
+.ebda-fluid-display { font-size: var(--ebda-fluid-text-display); }
+@container (min-width: 40rem) { .ebda-cq-split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ebda-fluid-gap); } }

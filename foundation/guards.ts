@@ -10,6 +10,8 @@
  *   G5  letter-spacing (`tracking-*` other than tracking-normal): it breaks Arabic letter joining
  *   G6  a `data-ui="nav"` item that does not take its classes from the product's nav-class function (`navIssues`)
  *   G7  a text-glyph icon (↑ ↓ ◉ ◌ ⧉ ✕ ⋮ ▼ ◀ ▶ ↶ ↷) in JSX text: icons are lucide components (`iconGlyphIssues`, UIUX F1)
+ *   G9  a raw page-container cap `max-w-2xl..7xl`, `max-w-screen-*`, `max-w-[Npx|Nrem]` (FLUID-SIZING-1): pages use `ebda-page-full` / `ebda-page-reading`
+ *   G10 a fixed pixel width `w-[Npx]` / `min-w-[Npx]` / `max-w-[Npx]` of 3+ digits: size with fluid tokens, container queries or the page tokens
  */
 const PALETTE = 'gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
 
@@ -22,6 +24,8 @@ export const GUARD_RULES = {
   G3: /#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b/g,
   G4: /(?<=[\s'"`:])(?:[a-z-]+:)*rounded(?=[\s'"`])/g,
   G5: /(?<![\w-])(?:[a-z-]+:)*tracking-(?:tighter|tight|wide|wider|widest)(?![\w-])/g,
+  G9: /(?<![\w-])(?:[a-z-]+:)*max-w-(?:[2-7]xl|screen-(?:sm|md|lg|xl|2xl)|\[\d+(?:\.\d+)?(?:px|rem)\])(?![\w-])/g,
+  G10: /(?<![\w-])(?:[a-z-]+:)*(?:min-)?w-\[\d{3,}px\](?![\w-])/g,
 } as const;
 
 export type GuardRule = keyof typeof GUARD_RULES;
