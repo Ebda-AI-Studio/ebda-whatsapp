@@ -41,7 +41,16 @@
   --ebda-control-radius: 12px;
   /* Social chip (neutral ground for brand-coloured icons) and the cookie bar. */
   --ebda-chip-size: 44px;
-  --ebda-cookie-bar-z: 55;
+  --ebda-cookie-bar-z: var(--ebda-layer-cookie-bar);
+  /* LAYER-SCALE-1: z-index ladder (mirrors Z in tokens.ts). modal-top = a dialog opened from inside another modal. */
+  --ebda-layer-sticky: 10;
+  --ebda-layer-header: 20;
+  --ebda-layer-bottom-bar: 30;
+  --ebda-layer-drawer: 40;
+  --ebda-layer-modal: 50;
+  --ebda-layer-cookie-bar: 55;
+  --ebda-layer-modal-top: 58;
+  --ebda-layer-toast: 60;
   /* UIUX F2: `info` is steel, not blue. Messages only; identity and role chrome use neutral surfaces. Tint = 10% of the solid. */
   --ebda-info: #4A6076;
   --ebda-info-tint: color-mix(in srgb, var(--ebda-info) 10%, transparent);

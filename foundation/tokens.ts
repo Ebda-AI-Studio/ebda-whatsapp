@@ -107,13 +107,19 @@ export const MOTION = {
   ease: 'cubic-bezier(0.2, 0, 0, 1)',
 } as const;
 
-/** z-index ladder. */
+/**
+ * z-index ladder (LAYER-SCALE-1). Mirrored in tokens.css as `--ebda-layer-*`; a product reads the variable
+ * (`z-[var(--ebda-layer-modal)]`), never a literal number. `modalTop` is for a dialog that opens FROM INSIDE
+ * another modal (the confirm / unsaved-changes dialog): above every `modal` and the cookie bar, below toasts.
+ */
 export const Z = {
   sticky: 10,
   header: 20,
   bottomBar: 30,
   drawer: 40,
   modal: 50,
+  cookieBar: 55,
+  modalTop: 58,
   toast: 60,
 } as const;
 

@@ -228,14 +228,30 @@ const PHONE_LIKE = new RegExp(`(?<![A-Za-z0-9-])\\(?\\+?\\p{Cf}*${DIGIT}(?:${SEP
 const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
 const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 
+// An id is not a phone. A P1 alert names the store/order by UUID, and a UUID or a long hex id token carries digit runs that look like a phone
+// (`12345678-4123-8123-...`: digits separated by hyphens). Such tokens are lifted out BEFORE any phone pass and put back after it:
+//   - a UUID shape (8-4-4-4-12 hex, any digit/letter mix), or
+//   - a hex token of 16+ characters with at least one a-f (a database id, a trace id); a pure-digit run is NOT protected (it can be a phone or a card).
+// Both must stand alone (no letter or digit glued to either end). A real phone (`+20 101 234 5678`, `01012345678`, `+44 20 7946 0958`) next to an id still masks.
+const PROTECTED_ID = new RegExp(
+  '(?<![0-9A-Za-z])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?=[0-9a-f]*[a-f])[0-9a-f]{16,})(?![0-9A-Za-z])',
+  'gi'
+);
+function maskPhoneRuns(s: string, re: RegExp): string {
+  let out = '';
+  let last = 0;
+  for (const m of s.matchAll(PROTECTED_ID)) {
+    out += s.slice(last, m.index).replace(re, '[phone]') + m[0];
+    last = (m.index ?? 0) + m[0].length;
+  }
+  return out + s.slice(last).replace(re, '[phone]');
+}
+
 export function redactFreeText(text: string | null | undefined): string | null {
   if (typeof text !== 'string' || text.trim() === '') return null;
   const dates: string[] = [];
   const shielded = text.replace(ISO_DATE, d => `\u0000${dates.push(d) - 1}\u0000`);
-  return shielded
-    .replace(EMAIL_LIKE, '[email]')
-    .replace(PHONE_LIKE, '[phone]')
-    .replace(/\u0000(\d+)\u0000/g, (_m, i) => dates[Number(i)] ?? '');
+  return maskPhoneRuns(shielded.replace(EMAIL_LIKE, '[email]'), PHONE_LIKE).replace(/\u0000(\d+)\u0000/g, (_m, i) => dates[Number(i)] ?? '');
 }
 
 // ---- Free text that leaves the process: logs, Sentry, alerts (from Ebda Chat observability.ts) -------------------------------------------
@@ -248,7 +264,7 @@ const PHONE_ANYWHERE = new RegExp(`\\(?\\+?\\p{Cf}*${DIGIT}(?:${SEP}${DIGIT}){7,
 export function maskPhones(s: string): string;
 export function maskPhones(s: string | undefined): string | undefined;
 export function maskPhones(s: string | undefined): string | undefined {
-  return s?.replace(PHONE_ANYWHERE, '[phone]');
+  return s === undefined ? undefined : maskPhoneRuns(s, PHONE_ANYWHERE);
 }
 
 /**
