@@ -64,6 +64,6 @@ export function brandName(locale?: string | null): string {
 }
 
 /** A bare English "Ebda" (not Ebda AI Studio / Store / Chat / CRM / ERP). Header names (X-Ebda-…, Ebda-Webhooks) are not copy. */
-export const BARE_EN = /(?<!X-)\bEbda\b(?!-Webhooks)(?! (?:Store|Chat|AI Studio|CRM|ERP)\b)/;
+export const BARE_EN = /(?<!X-)\bEbda\b(?!-Webhooks)(?! (?:Store|Chat|AI Studio|CRM|ERP|Invites|Ads|Quote Studio|Marketing|Design|Events)\b)/;
 /** The Arabic brand spellings with hamza under alef; the plain ابدأ is the everyday verb "start" and stays allowed in copy. */
 export const BARE_AR = /(?:إبدأ|إبدا)(?!\s*(?:ستور|ستوديو|استوديو|شات|Chat|CRM|ERP|Store)(?![ء-يٱ-ۓ]))/;

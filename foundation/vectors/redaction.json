@@ -64,6 +64,34 @@
   [
    "",
    ""
+  ],
+  [
+   "store 1bb14d0e-0cb8-4cb4-b939-e889c4bc2ebc down",
+   "store 1bb14d0e-0cb8-4cb4-b939-e889c4bc2ebc down"
+  ],
+  [
+   "store 12345678-1234-4123-8123-123456789012 phone 01012345678",
+   "store 12345678-1234-4123-8123-123456789012 phone [phone]"
+  ],
+  [
+   "order 20261201-9988-4777-8666-0123456789ab from +20 101 234 5678",
+   "order 20261201-9988-4777-8666-0123456789ab from [phone]"
+  ],
+  [
+   "DELETE /api/v1/stores/12345678-1234-4123-8123-123456789012/product-models/87654321-4321-4321-8321-210987654321 call +44 20 7946 0958",
+   "DELETE /api/v1/stores/12345678-1234-4123-8123-123456789012/product-models/87654321-4321-4321-8321-210987654321 call [phone]"
+  ],
+  [
+   "trace 0a1b2c3d4e5f60718293a4b5c6d7e8f9 call 0101-234-5678",
+   "trace 0a1b2c3d4e5f60718293a4b5c6d7e8f9 call [phone]"
+  ],
+  [
+   "a 16-digit run 1234567890123456 is not an id",
+   "a 16-digit run [phone] is not an id"
+  ],
+  [
+   "ids 1bb14d0e-0cb8-4cb4-b939-e889c4bc2ebc and 12345678-1234-4123-8123-123456789012: 01012345678",
+   "ids 1bb14d0e-0cb8-4cb4-b939-e889c4bc2ebc and 12345678-1234-4123-8123-123456789012: [phone]"
   ]
  ],
  "redactEmails": [
