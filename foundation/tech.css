@@ -1,0 +1,186 @@
+/* Tech language (rulings HERO-OK-1, SITES-TECH-ROLLOUT-1; values lifted unchanged from the approved ebda.app home, ebda-store #1323, and the approved company site, #1345). Needs tokens.css. Docs: design/DESIGN.md "Tech language".
+   One language at different strength: the ebda.app home and Chat are full strength, the company site the boldest (very large type), docs medium, help and status light.
+   Elements snap into place with ONE easing per page, run once, CSS only; reduced motion = the finished state, complete without JavaScript.
+   Pieces: night ground (.ebda-tech) · hero (.ebda-hero-night, one brass light) · very large type hero (.ebda-hero-type) · notifications (.ebda-events) ·
+   the product's own screen (.ebda-screen) · header night state (.ebda-header) · strip of logos (.ebda-strip) · section rhythm (.ebda-sec, .ebda-sec-large) ·
+   ruled list (.ebda-rules) · night / cream bands (.ebda-tech, .ebda-band-cream, .ebda-band-tint) · motion language (--ebda-tech-*). */
+
+/* ---------- tokens: night measured on #0A0B0C, fg 18:1, muted 9:1, lift 8.8:1; day values are the company site's ---------- */
+.ebda-tech, .ebda-header, .ebda-sec, .ebda-sec-large, .ebda-rules, .ebda-band-cream, .ebda-band-tint {
+  --ebda-tech-canvas: #0A0B0C;
+  --ebda-tech-panel: #121415;
+  --ebda-tech-raise: #181B1C;
+  --ebda-tech-line: #2F3435;
+  --ebda-tech-line-strong: #6F7775;
+  --ebda-tech-fg: #F3F5F4;
+  --ebda-tech-muted: #A9B1AF;
+  --ebda-tech-soft: #D5DAD8;
+  --ebda-tech-lift: #CBA873;
+  /* day side (cream and tint bands): ink, its muted, the hairline */
+  --ebda-tech-ink: #0A0B0C;
+  --ebda-tech-ink-muted: #57534B;
+  --ebda-tech-hair: rgb(10 11 12 / 0.14);
+  --ebda-tech-tint: #F2EEE5;
+  /* motion language: the home's easing, 8px snap, notifications staggered, played once; the company site and the header use the calm easing */
+  --ebda-tech-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ebda-tech-ease-calm: cubic-bezier(0.2, 0, 0, 1);
+  --ebda-tech-step: 0.4s;
+  --ebda-tech-delay: 0.5s;
+  --ebda-tech-stagger: 0.8s;
+  --ebda-tech-snap: 8px;
+}
+.ebda-tech { background: var(--ebda-tech-canvas); color: var(--ebda-tech-fg); }
+.ebda-band-cream { background: var(--ebda-cream-app); color: var(--ebda-tech-ink); }
+.ebda-band-tint { background: var(--ebda-tech-tint); color: var(--ebda-tech-ink); }
+
+/* ---------- section rhythm: cream and night bands alternate, one idea per section, hairline between ---------- */
+.ebda-sec { padding-block: clamp(48px, 6vw, 84px); }
+.ebda-sec h2 {
+  max-inline-size: 24ch; margin-block: 0 clamp(24px, 3.5vw, 44px);
+  font-size: clamp(2rem, 5.2vw, 3.4rem); font-weight: 600; line-height: 1.2; text-wrap: balance;
+}
+.ebda-sec h2:lang(en) { letter-spacing: -0.025em; }
+.ebda-sec h2:lang(ar) { line-height: 1.4; }
+.ebda-sec + .ebda-sec { border-block-start: 1px solid var(--ebda-cream-line); }
+.ebda-tech.ebda-sec + .ebda-sec, .ebda-sec + .ebda-tech.ebda-sec { border-block-start-color: var(--ebda-tech-line); }
+/* variant: the company site's very large type (headings 2.25rem to 4.75rem), deeper bands */
+.ebda-sec-large { padding-block: clamp(72px, 9vw, 136px); }
+.ebda-sec-large h2 { font-size: clamp(2.25rem, 5.4vw, 4.75rem); line-height: 1.35; letter-spacing: 0; }
+.ebda-sec-large h2:lang(en) { line-height: 1.1; letter-spacing: -0.03em; }
+
+/* ---------- hero on night ---------- */
+.ebda-hero-night {
+  position: relative; overflow: hidden; isolation: isolate;
+  padding-block: clamp(40px, 6vw, 88px) 0;
+  border-block-end: 1px solid var(--ebda-tech-line);
+}
+.ebda-hero-night h1 {
+  max-inline-size: 18ch; margin: 0;
+  font-size: clamp(2.25rem, 6vw, 3.75rem); line-height: 1.12; font-weight: 600;
+}
+.ebda-hero-night h1:lang(en) { letter-spacing: -0.025em; }
+.ebda-hero-night h1:lang(ar) { max-inline-size: 17ch; font-size: clamp(2.25rem, 5.4vw, 3.5rem); line-height: 1.3; }
+/* the product, lit by one very soft brass light (no ring, no neon, no blue, no particles) */
+.ebda-hero-visual { display: grid; position: relative; place-items: center; --ebda-pw: min(240px, 62vw); }
+.ebda-hero-visual::before {
+  content: ""; position: absolute; inset: -8% -14%; z-index: -1;
+  /* design-allow: bg-glow - the approved brass light behind the hero product (HERO-OK-1); closest-side, one per page, alpha .12 */
+  background: radial-gradient(closest-side, rgb(203 168 115 / 0.12), rgb(203 168 115 / 0.04) 58%, transparent 74%);
+}
+@media (min-width: 900px) {
+  .ebda-hero-visual { --ebda-pw: min(320px, calc((100svh - 210px) / 2.07)); min-block-size: 560px; }
+}
+
+/* variant: very large type hero, the company site (flat night, the headline fills the content width, no picture) */
+.ebda-hero-type { padding-block: clamp(28px, 3vw, 48px) clamp(32px, 3.2vw, 52px); }
+.ebda-hero-type h1 {
+  max-inline-size: none; margin: 0;
+  font-size: clamp(3rem, 9.3vw, 10rem); line-height: 1.04; text-wrap: balance;
+}
+.ebda-hero-type h1:lang(ar) { font-size: clamp(3rem, 10.4vw, 11rem); line-height: 1.14; padding-block: 0.06em; }
+.ebda-hero-type:lang(ar) { padding-block: clamp(16px, 1.6vw, 26px) clamp(24px, 2.2vw, 36px); }
+@media (max-width: 800px) {
+  .ebda-hero-type h1, .ebda-hero-type h1:lang(ar) { font-size: clamp(2.75rem, 12.5vw, 4.25rem); }
+  .ebda-hero-type h1:lang(ar) { line-height: 1.3; }
+}
+
+/* ---------- notifications: the product's own push notifications around it (app icon, title, one line); three, no dot, no connector, no glow;
+   on a phone they are a short stack under it ---------- */
+.ebda-events { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 8px; inline-size: min(100%, 320px); }
+.ebda-events li {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border-radius: 16px; background: #1C1C1E; color: #FFF; box-shadow: 0 10px 28px rgb(0 0 0 / 0.38);
+  font: 400 0.8125rem/1.4 var(--ebda-font-ui);
+}
+.ebda-events img { flex: none; inline-size: 30px; block-size: 30px; border-radius: 7px; }
+.ebda-events b { display: block; font-weight: 600; }
+.ebda-events bdi { white-space: nowrap; }
+.ebda-events span { display: block; color: rgb(255 255 255 / 0.78); font-size: var(--ebda-text-caption); }
+@media (min-width: 900px) {
+  .ebda-events { display: contents; }
+  .ebda-events li { position: absolute; inline-size: 206px; --ebda-gap: 18px; }
+  .ebda-events li[data-side="l"] { left: calc(50% - var(--ebda-pw) / 2 - var(--ebda-gap) - 206px); }
+  .ebda-events li[data-side="r"] { left: calc(50% + var(--ebda-pw) / 2 + var(--ebda-gap)); }
+  .ebda-events li:nth-child(1) { top: 16%; }
+  .ebda-events li:nth-child(2) { top: 44%; }
+  .ebda-events li:nth-child(3) { top: 70%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ebda-events li { animation: ebda-ev-in var(--ebda-tech-step) var(--ebda-tech-ease) both; animation-delay: calc(var(--ebda-tech-delay) + var(--i, 0) * var(--ebda-tech-stagger)); }
+}
+@keyframes ebda-ev-in { from { opacity: 0; transform: translateY(var(--ebda-tech-snap)); } }
+
+/* ---------- the product's own screen: the admin is a LIGHT product, so on a night band it sits as a light, sharp surface (white card, 8px controls, 14px text,
+   one hairline per card, no shadow, no glow); nothing in it is a control. Put aria-hidden on the inner wrapper, give the text to readers elsewhere. ---------- */
+.ebda-screen {
+  --ebda-screen-ink: #141414;
+  --ebda-screen-muted: #5B6160;
+  --ebda-screen-line: #D9DBD9;
+  --ebda-screen-soft: #F1F2F1;
+  max-inline-size: 760px; margin-block-start: 24px;
+  color: var(--ebda-screen-ink); font: 400 0.875rem/1.6 var(--ebda-font-ui);
+}
+.ebda-screen [aria-hidden] { display: grid; gap: 12px; }
+.ebda-screen-card { display: grid; gap: 24px; padding: 24px; border: 1px solid var(--ebda-screen-line); border-radius: 10px; background: #FFF; }
+.ebda-screen-title { margin: 0; font-size: 1rem; font-weight: 600; }
+.ebda-screen-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ebda-screen-hint { flex: 1 1 14rem; margin: 0; color: var(--ebda-screen-muted); }
+/* design-allow: target-size - a picture of the product's own button, aria-hidden, not a control */
+.ebda-screen-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 36px; padding-inline: 12px;
+  border: 1px solid var(--ebda-screen-line); border-radius: 8px; font-weight: 500;
+}
+.ebda-screen-btn-main { border-color: #B08D57; }
+.ebda-screen-group { display: grid; gap: 8px; }
+.ebda-screen-label { margin: 0; font-weight: 500; }
+.ebda-screen-side { display: grid; gap: 4px; }
+.ebda-screen-field { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid var(--ebda-screen-line); border-radius: 8px; background: #FFF; }
+.ebda-screen-field[data-multiline] { min-block-size: 4.5rem; }
+.ebda-screen-tag { flex: none; padding: 0 8px; border-radius: 6px; background: var(--ebda-screen-soft); color: var(--ebda-screen-muted); font-size: 0.8125rem; font-weight: 500; line-height: 24px; }
+.ebda-screen-value { flex: 1; min-inline-size: 0; }
+.ebda-screen-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ebda-screen-count { color: var(--ebda-screen-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.ebda-screen-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
+  background: rgb(176 141 87 / 0.14); color: #6B4F1F; font-size: 0.8125rem; font-weight: 500;
+}
+
+/* ---------- header night state: night while it sits over a night hero, cream once the hero has scrolled under it.
+   A small script sets data-hero-over="false" on <html> (one IntersectionObserver, rootMargin = the header height); without it the header stays night on a page that has a hero. ---------- */
+:root:has(.ebda-hero-night):not([data-hero-over="false"]) .ebda-header {
+  background: var(--ebda-tech-canvas); color: var(--ebda-tech-fg); border-block-end-color: var(--ebda-tech-line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ebda-header { transition: background-color 0.25s var(--ebda-tech-ease), border-color 0.25s var(--ebda-tech-ease); }
+}
+
+/* ---------- strip of logos: two quiet rows, a label and monochrome official logos, hairline above, never moving ---------- */
+.ebda-strip { display: grid; gap: 8px; padding-block: 16px 24px; border-block-start: 1px solid var(--ebda-tech-line); }
+.ebda-strip-row { display: grid; gap: 6px 24px; padding-block: 4px; align-items: center; }
+@media (min-width: 900px) { .ebda-strip-row { grid-template-columns: 6rem 1fr; } }
+.ebda-strip-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; padding: 0; list-style: none; }
+.ebda-strip-logos img { inline-size: 88px; block-size: 26px; object-fit: contain; filter: brightness(0) invert(1); opacity: 0.8; }
+.ebda-strip-chip {
+  display: inline-flex; align-items: center; min-block-size: 28px; padding: 0 12px;
+  border: 1px solid var(--ebda-tech-line-strong); border-radius: 999px; color: var(--ebda-tech-fg); font: 400 0.8125rem/1.3 var(--ebda-font-ui);
+}
+@media (max-width: 599px) { .ebda-strip-logos img { inline-size: 68px; } }
+
+/* ---------- ruled list: a rule above, one hairline per row, name on one side and the RESULT on the other, the EXAMPLE under it in muted;
+   large type, no cards, no icons, no pills (company site). On a phone one column. ---------- */
+.ebda-rules {
+  margin: clamp(32px, 4vw, 56px) 0 0; padding: 0; list-style: none;
+  border-block-start: 1px solid currentColor;
+}
+.ebda-rules > li {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4px clamp(32px, 6vw, 96px); align-items: baseline;
+  padding-block: clamp(20px, 2.4vw, 32px); border-block-end: 1px solid var(--ebda-tech-hair);
+}
+.ebda-rules h3 { margin: 0; font-size: clamp(1.5rem, 2.6vw, 2.25rem); line-height: 1.4; }
+.ebda-rules > li p { margin: 0; max-inline-size: 56ch; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); text-wrap: pretty; }
+.ebda-rules > li .ebda-rules-ex { margin-block-start: 4px; color: var(--ebda-tech-ink-muted); }
+.ebda-tech .ebda-rules { border-block-start-color: var(--ebda-tech-line-strong); }
+.ebda-tech .ebda-rules > li { border-block-end-color: var(--ebda-tech-line); }
+.ebda-tech .ebda-rules > li p { color: var(--ebda-tech-soft); }
+.ebda-tech .ebda-rules > li .ebda-rules-ex { color: var(--ebda-tech-muted); }
+@media (max-width: 800px) { .ebda-rules > li { grid-template-columns: minmax(0, 1fr); } }

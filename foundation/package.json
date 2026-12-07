@@ -1,7 +1,7 @@
 {
   "name": "@ebda/foundation",
-  "version": "0.4.10",
-  "foundationCommit": "a6345bbbc178a9b8bc9d7bd700593c46f192b51f",
+  "version": "0.4.11",
+  "foundationCommit": "e4a91beb8282d5bc3e0b0809464ab36efdcffaa2",
   "private": true,
   "license": "UNLICENSED",
   "exports": {
@@ -42,6 +42,8 @@
     "./smart-layer-bypass": "./smart-layer-bypass.ts",
     "./social-icons": "./social-icons.ts",
     "./studio-pages": "./studio-pages.ts",
+    "./tech": "./tech.ts",
+    "./tech.css": "./tech.css",
     "./text": "./text.ts",
     "./tokens": "./tokens.ts",
     "./tokens.css": "./tokens.css",
