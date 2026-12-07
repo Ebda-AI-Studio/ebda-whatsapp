@@ -24,6 +24,8 @@ export const TECH = {
     hero: 'clamp(2.25rem, 6vw, 3.75rem)',
     heroType: 'clamp(3rem, 9.3vw, 10rem)',
     heroTypeAr: 'clamp(3rem, 10.4vw, 11rem)',
+    /** Arabic very large type leading above 800px, the smallest value that keeps two lines of ink apart (1.20 touches, 1.22 leaves 2 px, 1.24 leaves 3 px) */
+    heroTypeArLeading: 1.24,
     section: 'clamp(2rem, 5.2vw, 3.4rem)',
     sectionLarge: 'clamp(2.25rem, 5.4vw, 4.75rem)',
   },

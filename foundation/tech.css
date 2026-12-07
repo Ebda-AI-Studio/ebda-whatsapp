@@ -6,7 +6,7 @@
    ruled list (.ebda-rules) · night / cream bands (.ebda-tech, .ebda-band-cream, .ebda-band-tint) · motion language (--ebda-tech-*). */
 
 /* ---------- tokens: night measured on #0A0B0C, fg 18:1, muted 9:1, lift 8.8:1; day values are the company site's ---------- */
-.ebda-tech, .ebda-header, .ebda-sec, .ebda-sec-large, .ebda-rules, .ebda-band-cream, .ebda-band-tint {
+.ebda-tech, .ebda-header, .ebda-hero-night, .ebda-strip, .ebda-sec, .ebda-sec-large, .ebda-rules, .ebda-band-cream, .ebda-band-tint {
   --ebda-tech-canvas: #0A0B0C;
   --ebda-tech-panel: #121415;
   --ebda-tech-raise: #181B1C;
@@ -77,7 +77,7 @@
   max-inline-size: none; margin: 0;
   font-size: clamp(3rem, 9.3vw, 10rem); line-height: 1.04; text-wrap: balance;
 }
-.ebda-hero-type h1:lang(ar) { font-size: clamp(3rem, 10.4vw, 11rem); line-height: 1.14; padding-block: 0.06em; }
+.ebda-hero-type h1:lang(ar) { font-size: clamp(3rem, 10.4vw, 11rem); line-height: 1.24; padding-block: 0.06em; }
 .ebda-hero-type:lang(ar) { padding-block: clamp(16px, 1.6vw, 26px) clamp(24px, 2.2vw, 36px); }
 @media (max-width: 800px) {
   .ebda-hero-type h1, .ebda-hero-type h1:lang(ar) { font-size: clamp(2.75rem, 12.5vw, 4.25rem); }
@@ -150,8 +150,10 @@
 :root:has(.ebda-hero-night):not([data-hero-over="false"]) .ebda-header {
   background: var(--ebda-tech-canvas); color: var(--ebda-tech-fg); border-block-end-color: var(--ebda-tech-line);
 }
+/* the header's easing comes from a token: --ebda-tech-header-ease, which is the home's --ebda-tech-ease unless the header carries .ebda-header-calm (the company site) */
+.ebda-header.ebda-header-calm { --ebda-tech-header-ease: var(--ebda-tech-ease-calm); }
 @media (prefers-reduced-motion: no-preference) {
-  .ebda-header { transition: background-color 0.25s var(--ebda-tech-ease), border-color 0.25s var(--ebda-tech-ease); }
+  .ebda-header { transition: background-color 0.25s var(--ebda-tech-header-ease, var(--ebda-tech-ease)), border-color 0.25s var(--ebda-tech-header-ease, var(--ebda-tech-ease)); }
 }
 
 /* ---------- strip of logos: two quiet rows, a label and monochrome official logos, hairline above, never moving ---------- */

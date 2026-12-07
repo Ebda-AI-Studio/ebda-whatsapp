@@ -11,6 +11,7 @@ import { CONTROL, COOKIE_BAR, isOrange } from './tokens';
  *   ornament                                          Arabic-Islamic ornament assets (ornamentIssues, BRAND-TECH-1)
  *   logo-parity                                       product logo/favicon bytes differ from assets/brand (logoParityIssues, LOGO-KEEP-1)
  *   demo-raster                                       raster screenshot of a demo store on a marketing/company page (demoRasterIssues)
+ *   store-photo                                       a raster in an HTML-built store band that is not an allowed demo product photo, or photos without the demo label (storePhotoIssues)
  *   cookie-bar                                        measured cookie bar geometry (cookieBarIssues)
  *   link                                              dead "#", admin hosts, coming-soon linked as live (linkIssues)
  *   target-size                                       interactive target under 44 px (48 px in a `merchant-flow`), Decision 40 / D12-016 (targetSizeIssues)
@@ -173,6 +174,27 @@ export function demoRasterIssues(src: string): Issue[] {
       if (/\.(?:png|jpe?g|webp|avif|gif)(?:[?#\s,]|$)/i.test(ref) && DEMO_RASTER_RE.test(ref) && !allowed(lines, i, 'demo-raster')) out.push({ rule: 'demo-raster', line: i + 1, text: ref.slice(0, 100) });
     }
   });
+  return out;
+}
+
+/**
+ * Product photos inside a store built in HTML (Ahmad via the coordinator, 2026-12-07; DESIGN.md "Product visuals"). A company page may show the demo store's own
+ * merchandise photos inside the HTML-built store, by EXACT file name, as long as the band says they are demo photos and AI-generated. A screenshot, or any other raster
+ * in that band, still fails. `band` is the HTML of the section that holds the store; `allowed` is the set of exact paths (e.g. `/storefront/ring-silver-1024.webp`);
+ * `label` is the text that must appear in the band when any photo is used (for example the Arabic or English "photos are AI-generated" line).
+ */
+export function storePhotoIssues(band: string, allowed: ReadonlySet<string>, label: RegExp): Issue[] {
+  const out: Issue[] = [];
+  let used = 0;
+  band.split('\n').forEach((l, i) => {
+    for (const tag of l.match(/<(?:img|picture|source|video)\b[^<>]*>/gi) ?? [])
+      for (const m of tag.matchAll(/\b(?:src|srcset|poster)\s*=\s*["']([^"']+)["']/gi))
+        for (const u of (m[1] ?? '').split(',').map((x) => x.trim().split(/\s+/)[0] ?? '')) {
+          if (allowed.has(u)) used++;
+          else out.push({ rule: 'store-photo', line: i + 1, text: `${u.slice(0, 100)} is not one of the demo store's product photos` });
+        }
+  });
+  if (used && !label.test(band.replace(/<[^<>]+>/g, ' '))) out.push({ rule: 'store-photo', line: 0, text: 'product photos are used but the band does not say they are demo, AI-generated photos' });
   return out;
 }
 
