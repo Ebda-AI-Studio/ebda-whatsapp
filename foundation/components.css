@@ -32,27 +32,27 @@
 @media (min-width: 768px) { .ebda-cookie-bar { flex-wrap: nowrap; padding-inline: 24px; } }
 @media (prefers-reduced-motion: reduce) { .ebda-cookie-bar, .ebda-social-link { transition: none; animation: none; } }
 
-/* System journey hero (v2.1): 4-5 hairline cards on the cream canvas joined by thin gold lines, lighting up in sequence (silver = in progress, gold = done).
+/* System journey (v2.2, DESIGN-V22-1): 4-5 steps of plain text on one thin gold line, no box around a step; the dot of each step lights up in sequence (silver = in progress, gold = done).
    An <ol> with real text. Order follows `dir` (right to left in ar, left to right in en); stacks vertically under 640px with a vertical gold line.
    Transform and opacity only, 300ms per step, plays once; add `data-paused` on the <ol> until it is in view; reduced motion = static, fully lit.
    Each <li> sets `style="--i:N"` (0-based). No glow, no gradient, no device frame, no photo. */
 .ebda-journey { --step: 300ms; list-style: none; margin: 0; padding: 0; display: flex; gap: 32px; background: var(--ebda-cream-app); }
 .ebda-journey > li {
   position: relative; flex: 1 1 0; min-inline-size: 0; display: flex; flex-direction: column; gap: 12px;
-  padding: 16px; background: #fff; border: 1px solid var(--ebda-cream-line); border-radius: var(--ebda-radius-surface);
+  padding-block-start: 28px;
   color: var(--ebda-cream-ink); font: 500 var(--ebda-text-body)/1.6 var(--ebda-font-ui);
 }
 .ebda-journey svg { inline-size: 24px; block-size: 24px; color: var(--ebda-cream-ink); }
 .ebda-journey [data-state] { font: 500 var(--ebda-text-caption)/1.4 var(--ebda-font-ui); color: var(--ebda-cream-muted); }
-/* state borders are overlay layers whose opacity animates: silver while in progress, gold when done */
+/* the status dot: two layers whose opacity animates, silver while in progress, gold when done */
 .ebda-journey > li::before, .ebda-journey > li::after {
-  content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid; opacity: 0; pointer-events: none;
+  content: ""; position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 10px; block-size: 10px; border-radius: 50%; opacity: 0; pointer-events: none;
 }
-.ebda-journey > li::before { border-color: var(--ebda-night-muted); animation: ebda-journey-work calc(var(--step) * 2) calc(var(--i, 0) * var(--step)) both; }
-.ebda-journey > li::after { border-color: var(--ebda-gold); animation: ebda-journey-done var(--step) calc(var(--i, 0) * var(--step) + var(--step)) both; }
+.ebda-journey > li::before { background: var(--ebda-night-muted); animation: ebda-journey-work calc(var(--step) * 2) calc(var(--i, 0) * var(--step)) both; }
+.ebda-journey > li::after { background: var(--ebda-gold); animation: ebda-journey-done var(--step) calc(var(--i, 0) * var(--step) + var(--step)) both; }
 .ebda-journey-line {
   position: absolute; background: var(--ebda-gold); pointer-events: none;
-  inset-inline-end: -32px; inset-block-start: 50%; inline-size: 32px; block-size: 1px;
+  inset-inline: 18px -24px; inset-block-start: 5px; block-size: 1px;
   transform: scaleX(0); transform-origin: left; animation: ebda-journey-line var(--step) calc(var(--i, 0) * var(--step) + var(--step)) both;
 }
 .ebda-journey-line:dir(rtl) { transform-origin: right; }
@@ -62,7 +62,9 @@
 @keyframes ebda-journey-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (max-width: 639px) {
   .ebda-journey { flex-direction: column; gap: 24px; }
-  .ebda-journey-line { inset-inline-end: auto; inset-inline-start: 50%; inset-block-start: auto; inset-block-end: -24px; inline-size: 1px; block-size: 24px; transform: scaleY(0); transform-origin: top; animation-name: ebda-journey-line-v; }
+  .ebda-journey > li { padding-block-start: 0; padding-inline-start: 28px; }
+  .ebda-journey > li::before, .ebda-journey > li::after { inset-block-start: 8px; }
+  .ebda-journey-line { inset-inline: 5px auto; inset-block: 26px -24px; inline-size: 1px; block-size: auto; transform: scaleY(0); transform-origin: top; animation-name: ebda-journey-line-v; }
   .ebda-journey-line:dir(rtl) { transform-origin: top; }
 }
 @keyframes ebda-journey-line-v { from { transform: scaleY(0); } to { transform: scaleY(1); } }

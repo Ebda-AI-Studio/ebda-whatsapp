@@ -4,6 +4,7 @@
  * Detection is by shape (known token prefixes, JWT, PEM, Luhn-valid card runs) and by keyword-led capture in Arabic, Franco and English.
  */
 export type SecretKind = 'meta_token' | 'cf_token' | 'api_key' | 'password' | 'jwt' | 'card' | 'private_key';
+import { uuidSpans } from './mask';
 const ORDER: SecretKind[] = ['meta_token', 'cf_token', 'api_key', 'password', 'jwt', 'card', 'private_key'];
 type Range = { s: number; e: number; kind: SecretKind };
 
@@ -114,7 +115,10 @@ export function detectSecrets(original: string): { text: string; found: SecretKi
   const ranges: Range[] = [];
   for (const { kind, re } of SHAPES) for (const m of text.matchAll(re)) ranges.push({ s: m.index!, e: m.index! + m[0].length, kind });
   for (const m of text.matchAll(CF_LED)) { const s = m.index! + m[0].length - m[1]!.length; ranges.push({ s, e: s + m[1]!.length, kind: 'cf_token' }); }
-  for (const m of text.matchAll(CARD_RUN)) {
+  // a record id is never a card, even when its first digits pass the Luhn check: scan a copy with the ids blanked (same length, same positions)
+  let cardText = text;
+  for (const [s, e] of uuidSpans(text)) cardText = cardText.slice(0, s) + '_'.repeat(e - s) + cardText.slice(e);
+  for (const m of cardText.matchAll(CARD_RUN)) {
     const d = digitsOf(m[0]);
     if (d.length >= 13 && d.length <= 19 && luhn(d)) ranges.push({ s: m.index!, e: m.index! + m[0].length, kind: 'card' });
   }
