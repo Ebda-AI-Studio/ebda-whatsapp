@@ -6,8 +6,8 @@ import { expect, it } from 'vitest';
 // security shape: no inline script, no inline event handler, no style attribute (the CSP allows only the one <style> block and the help typeahead).
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const PINS: Record<string, string> = {
-  ar: 'bce512409dab59b96daa2b992d12330f2409b44c57bc830dfb2bf8404fca1287',
-  en: '07aafea6eb35c4ba411896a21b8027137ff6ab78f9391da053f640014d68ecd0',
+  ar: '2d4962fae29e097172484ec253b3686ec8839a9cffd751fd3a10776dea1ee0f7',
+  en: '534262b81d35c3da76d08a3809e2b34cb2f53b39521408e94fda3cb879af26a2',
 };
 
 it.each(['ar', 'en'])('%s: 404 status, shell bytes pinned, no inline script / handler / style attribute', async (lang) => {

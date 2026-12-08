@@ -112,6 +112,20 @@ export function runSmartLayerStorageContract(make: () => SmartLayerStorage, h: C
       await s.appendTurn(turn({ id: 'other-store', storeId: 's2' }));
       expect((await s.loadTurns('s1', 'c1', 3)).map((t) => t.maskedText)).toEqual(['m2', 'm3', 'm4']);
     });
+    it('loadTurns keeps the safety record: true and false come back as booleans, a row stored without it comes back undefined (never false), and toolsOffered round-trips', async () => {
+      const s = make();
+      await s.appendTurn(turn({ id: 'r-true', at: 100, untrusted: true, toolsOffered: ['a', 'b'] }));
+      await s.appendTurn(turn({ id: 'r-false', at: 101, untrusted: false, toolsOffered: [] }));
+      await s.appendTurn(turn({ id: 'r-none', at: 102 }));
+      const rows = await s.loadTurns('s1', 'c1', 10);
+      const byId = (id: string) => rows.find((t) => t.id === id)!;
+      expect(byId('r-true').untrusted).toBe(true);
+      expect(byId('r-true').toolsOffered).toEqual(['a', 'b']);
+      expect(byId('r-false').untrusted).toBe(false);
+      expect(byId('r-false').toolsOffered).toEqual([]);
+      expect(byId('r-none').untrusted).toBe(undefined); // missing = unknown = strict for the engine; "no record" is never read as clean
+      expect(byId('r-none').toolsOffered).toBe(undefined);
+    });
     it('loadAudits is scoped to the store and honours sinceMs and limit', async () => {
       const s = make();
       await s.appendAudit(audit({ id: 'old', at: 10 }));
