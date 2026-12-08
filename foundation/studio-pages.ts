@@ -233,8 +233,9 @@ form.search button{block-size:52px;padding-inline:22px;background:var(--gold);co
 form.search button:hover{background:var(--lift)}
 nav.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:32px 40px}
 nav.map h2{margin:0 0 10px;font-size:.8125rem;font-weight:600;color:var(--muted);letter-spacing:.02em}
-nav.map ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-nav.map li{min-block-size:28px}
+nav.map ul{margin:0;padding:0;list-style:none;display:grid}
+nav.map li{min-block-size:44px;display:flex;align-items:center}
+nav.map li a{display:inline-flex;align-items:center;min-block-size:44px}
 .soon{color:var(--muted)}
 .soon b{margin-inline-start:8px;font-weight:500;font-size:.8125rem;color:var(--gold)}
 .lead{margin:0 0 16px;font-size:1.125rem;color:var(--fg);max-inline-size:60ch}
@@ -307,7 +308,9 @@ function renderStudioPage(input: StudioPageInput): string {
 <input id="q" name="q" type="search" placeholder="${esc(c.searchPlaceholder)}" autocomplete="off" enterkeyhint="search">
 <button type="submit">${esc(c.searchButton)}</button>
 </form>`;
-  const wa = `https://wa.me/${BRAND.contact.whatsapp.replace(/\D/g, '')}`;
+  // a ready message, like every WhatsApp link on the public sites
+  const waText = lang === 'ar' ? 'أهلًا، عندي سؤال. (من صفحة مش موجودة)' : 'Hi, I have a question. (from a page that was not found)';
+  const wa = `https://wa.me/${BRAND.contact.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(soon ? waText.replace(/ \(.*\)$/, '') : waText)}`;
 
   return `<!doctype html>
 <html lang="${lang}" dir="${dir}">
@@ -339,10 +342,15 @@ ${li(help + (lang === 'ar' ? '/' : '/en/'), c.links.help)}
 ${li(`https://${BRAND.domains.docs}/`, c.links.docs)}
 ${li(`mailto:${BRAND.supportEmail}`, c.contact)}
 ${li(wa, 'WhatsApp')}
-</ul></div>
+</ul></div>${
+    // no product is coming: no heading over an empty list
+    BRAND.comingProducts.length
+      ? `
 <div><h2>${esc(c.groups.next)}</h2><ul>
 ${BRAND.comingProducts.map(next).join('\n')}
-</ul></div>
+</ul></div>`
+      : ''
+  }
 </nav>
 </main>
 <footer>

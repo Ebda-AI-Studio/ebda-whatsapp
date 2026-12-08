@@ -97,10 +97,11 @@
 .ebda-events bdi { white-space: nowrap; }
 .ebda-events span { display: block; color: rgb(255 255 255 / 0.78); font-size: var(--ebda-text-caption); }
 @media (min-width: 900px) {
+  /* a notice never leaves the visual: with no room beside the product it lies over its edge */
   .ebda-events { display: contents; }
   .ebda-events li { position: absolute; inline-size: 206px; --ebda-gap: 18px; }
-  .ebda-events li[data-side="l"] { left: calc(50% - var(--ebda-pw) / 2 - var(--ebda-gap) - 206px); }
-  .ebda-events li[data-side="r"] { left: calc(50% + var(--ebda-pw) / 2 + var(--ebda-gap)); }
+  .ebda-events li[data-side="l"] { left: max(0px, calc(50% - var(--ebda-pw) / 2 - var(--ebda-gap) - 206px)); }
+  .ebda-events li[data-side="r"] { left: min(calc(100% - 206px), calc(50% + var(--ebda-pw) / 2 + var(--ebda-gap))); }
   .ebda-events li:nth-child(1) { top: 16%; }
   .ebda-events li:nth-child(2) { top: 44%; }
   .ebda-events li:nth-child(3) { top: 70%; }
