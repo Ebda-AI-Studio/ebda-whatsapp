@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BRAND_ASSET_SHA256 } from './brand-assets';
-import { CONTROL, COOKIE_BAR, isOrange } from './tokens';
+import { CONTROL, COOKIE_BAR, INFO, ROLES, TOKENS, hueSat, isOrange } from './tokens';
 
 /**
  * Design language v2.1 guards (docs: design/DESIGN.md "Banned" + "Guards"). Pure functions over source text; a product's unit test walks its CSS / TS / HTML
@@ -17,6 +17,9 @@ import { CONTROL, COOKIE_BAR, isOrange } from './tokens';
  *   target-size                                       interactive target under 44 px (48 px in a `merchant-flow`), Decision 40 / D12-016 (targetSizeIssues)
  *   font-family                                       any family outside the Plex pair (fontFamilyIssues, D12-002)
  *   orange                                            an orange-hue colour in an Ebda surface (orangeIssues, D12-002)
+ *   token-copy                                        a foundation colour written by hand instead of its variable (tokenCopyIssues, SURFACE-TOKENS-1)
+ *   token-source / font-source                        a surface that never loads tokens.css, or names Plex and never loads it (surfaceSourceIssues)
+ *   info-blue                                         an `info` colour that is saturated blue instead of steel (infoIssues, UIUX F2)
  */
 export interface Issue { rule: string; line: number; text: string }
 
@@ -682,6 +685,59 @@ function lchToHex(L: number, C: number, H: number): string {
   const X = 0.96422 * inv(fx), Y = L > 8 ? fy ** 3 : L / (24389 / 27), Z = 0.82521 * inv(fz);
   const x = 0.9555766 * X - 0.0230393 * Y + 0.0631636 * Z, y = -0.0282895 * X + 1.0099416 * Y + 0.0210077 * Z, z = 0.0122982 * X - 0.020483 * Y + 1.3299098 * Z;
   return linToHex(3.2404542 * x - 1.5371385 * y - 0.4985314 * z, -0.969266 * x + 1.8760108 * y + 0.041556 * z, 0.0556434 * x - 0.2040259 * y + 1.0572252 * z);
+}
+
+/** Every foundation colour and the variable that carries it (tokens.css). The design-guards test keeps this equal to tokens.css. */
+export const COLOUR_VARS: Readonly<Record<string, string>> = {
+  '--ebda-night': TOKENS.night, '--ebda-gold': TOKENS.gold, '--ebda-lift': TOKENS.lift, '--ebda-cream': TOKENS.cream,
+  '--ebda-night-surface': ROLES.night.surface, '--ebda-night-line': ROLES.night.line, '--ebda-night-text': ROLES.night.text, '--ebda-night-muted': ROLES.night.muted,
+  '--ebda-cream-ink': ROLES.cream.ink, '--ebda-cream-line': ROLES.cream.line, '--ebda-cream-line-strong': ROLES.cream.lineStrong, '--ebda-cream-muted': ROLES.cream.muted,
+  '--ebda-info': INFO.solid, '--ebda-info-ink': INFO.ink, '--ebda-info-dark': INFO.dark.solid, '--ebda-info-ink-dark': INFO.dark.ink,
+};
+const VAR_OF: Readonly<Record<string, string>> = { '#fafafa': '--ebda-cream-app', ...Object.fromEntries(Object.entries(COLOUR_VARS).map(([k, v]) => [v.toLowerCase(), k])) };
+
+/** The custom properties one line declares, as [name, value]. Plain splitting, no regex over the whole line: linear on a minified file. */
+function customProps(code: string): Array<[string, string]> {
+  return code.split(/[;{}]/).flatMap((d): Array<[string, string]> => {
+    const colon = d.indexOf(':');
+    const at = colon < 0 ? -1 : d.lastIndexOf('--', colon);
+    return at < 0 ? [] : [[d.slice(at, colon).trim(), d.slice(colon + 1).trim()]];
+  });
+}
+
+/** A surface uses the foundation's variables, never a copy of their values (SURFACE-TOKENS-1): flags a foundation colour or the retired grey canvas #FAFAFA as a hex
+ *  literal, and a foundation colour variable declared again. Comments are ignored. Allow: `design-allow: token-copy - <why>` (an e-mail or an SVG file cannot read a variable). */
+export function tokenCopyIssues(src: string): Issue[] {
+  const lines = src.split('\n');
+  return lines.flatMap((text, i) => {
+    const code = stripComments(text);
+    const again = customProps(code).filter(([name]) => Object.hasOwn(COLOUR_VARS, name)).map(([name]) => `${name} is declared again: load tokens.css`);
+    const copies = [...code.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z_-])/gi)].map((m) => [m[0], VAR_OF[hex6(m[0]).toLowerCase()]] as const).filter(([, v]) => v).map(([h, v]) => `${h}: use var(${v})`);
+    return allowed(lines, i, 'token-copy') ? [] : [...again, ...copies].map((t) => ({ rule: 'token-copy', line: i + 1, text: t }));
+  });
+}
+
+/** What a whole surface must load once: the foundation's tokens, and the Plex files (naming the family without an @font-face shows the system font). `files` = path -> source. */
+export function surfaceSourceIssues(files: Record<string, string>): Issue[] {
+  const all = Object.values(files).map((s) => s.replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+  const out: Issue[] = [];
+  if (!/(?:@import|import|from|readFileSync\(|href=)[^\n;]*tokens\.css/.test(all)) out.push({ rule: 'token-source', line: 0, text: 'no file of this surface loads the foundation tokens.css' });
+  const face = all.split('@font-face').slice(1).some((b) => /IBM Plex Sans Arabic/.test(b.slice(0, b.indexOf('}') + 1)));
+  if (!face && !/fontFaceCss\(|@fontsource\/ibm-plex-sans-arabic|\bIBM_Plex_Sans_Arabic\(/.test(all)) out.push({ rule: 'font-source', line: 0, text: 'no file of this surface loads IBM Plex Sans Arabic: emit fontFaceCss(baseUrl) and serve the files' });
+  return out;
+}
+
+/** `info` is steel (UIUX F2): a custom property named `info` must not hold a saturated blue, as a hex, hsl() or a bare `H S% L%` triplet. Allow: `design-allow: info-blue - <why>`. */
+export function infoIssues(src: string): Issue[] {
+  const lines = src.split('\n');
+  return lines.flatMap((text, i) => customProps(stripComments(text)).flatMap(([name, v]) => {
+    if (!name.split('-').includes('info')) return [];
+    const t = /^(?:hsla?\()?\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%/.exec(v);
+    const hex = /^#(?:[0-9a-f]{6}|[0-9a-f]{3})$/i.test(v) ? hex6(v) : t ? hslToHex(deg(t[1]!), Number(t[2]) / 100, Number(t[3]) / 100) : undefined;
+    if (!hex || allowed(lines, i, 'info-blue')) return [];
+    const { hue, sat } = hueSat(hex);
+    return hue >= 180 && hue <= 260 && sat > 0.5 ? [{ rule: 'info-blue', line: i + 1, text: `${name}: ${v} (steel: ${INFO.solid}, ink ${INFO.ink})` }] : [];
+  }));
 }
 
 /**
