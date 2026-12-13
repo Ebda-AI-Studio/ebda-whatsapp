@@ -19,13 +19,16 @@ const one = <T extends Record<string, SqlStorageValue>>(sql: Sql, q: string, ...
 export function doStorageOps(sql: Sql, tx: Tx) {
   return {
     appendTurn(r: TurnRow): void {
-      sql.exec('INSERT INTO sl_turns (id, store_id, thread_id, user_id, role, masked_text, at, release_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', r.id, r.storeId, r.conversationId, r.userId, r.role, r.maskedText, r.at, r.releaseId);
+      sql.exec('INSERT INTO sl_turns (id, store_id, thread_id, user_id, role, masked_text, at, release_id, untrusted, tools_offered) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', r.id, r.storeId, r.conversationId, r.userId, r.role, r.maskedText, r.at, r.releaseId,
+        r.untrusted === undefined ? null : r.untrusted ? 1 : 0, r.toolsOffered === undefined ? null : JSON.stringify(r.toolsOffered));
     },
     loadTurns(storeId: string, conversationId: string, limit: number): TurnRow[] {
       const n = Math.max(0, Math.floor(limit));
-      return rows<{ id: string; store_id: string; thread_id: string; user_id: string; role: string; masked_text: string; at: number; release_id: string }>(sql,
-        'SELECT id, store_id, thread_id, user_id, role, masked_text, at, release_id FROM (SELECT * FROM sl_turns WHERE store_id = ? AND thread_id = ? ORDER BY seq DESC LIMIT ?) ORDER BY seq', storeId, conversationId, n)
-        .map((t) => ({ id: t.id, storeId: t.store_id, conversationId: t.thread_id, userId: t.user_id, role: t.role as TurnRow['role'], maskedText: t.masked_text, at: t.at, releaseId: t.release_id }));
+      return rows<{ id: string; store_id: string; thread_id: string; user_id: string; role: string; masked_text: string; at: number; release_id: string; untrusted: number | null; tools_offered: string | null }>(sql,
+        'SELECT id, store_id, thread_id, user_id, role, masked_text, at, release_id, untrusted, tools_offered FROM (SELECT * FROM sl_turns WHERE store_id = ? AND thread_id = ? ORDER BY seq DESC LIMIT ?) ORDER BY seq', storeId, conversationId, n)
+        .map((t) => ({ id: t.id, storeId: t.store_id, conversationId: t.thread_id, userId: t.user_id, role: t.role as TurnRow['role'], maskedText: t.masked_text, at: t.at, releaseId: t.release_id,
+          // no record (a row from before the columns) stays undefined: the engine reads that as untrusted, never as clean
+          ...(t.untrusted === null ? {} : { untrusted: t.untrusted === 1 }), ...(t.tools_offered === null ? {} : { toolsOffered: JSON.parse(t.tools_offered) as string[] }) }));
     },
     appendAudit(r: AuditRow): void {
       sql.exec('INSERT INTO sl_audit (id, store_id, user_id, at, json) VALUES (?, ?, ?, ?, ?)', r.id, r.storeId, r.userId, r.at, JSON.stringify(r));
