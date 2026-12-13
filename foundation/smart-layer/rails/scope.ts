@@ -4,7 +4,7 @@
  * lexicon neither blocks nor recognises the text as store vocabulary. A lexicon block can never be overridden by the model, and a model
  * failure never blocks a store question (it degrades to `ok`).
  */
-import { foldArabic } from '../../text';
+import { foldArabic, indexTokens } from '../../text';
 import { francoToArabic } from './franco';
 
 export type ScopeVerdict = 'ok' | 'off_topic' | 'abuse' | 'super_admin' | 'injection';
@@ -64,21 +64,47 @@ const IN_SCOPE: RegExp[] = [
   /\b(?:product|products|order|orders|coupon|coupons|discount|discounts|shipping|delivery|domain|store|shop|customer|customers|payment|payments|stock|inventory|template|templates|campaign|campaigns|whatsapp|contact|contacts|segment|bot|invoice|page|theme|seo|plan|subscription|refund|refunds|price|prices|report|catalog|catalogue|staff|settings|category|blog|tax|account)\b/,
 ];
 
+// Another store asked for by NAME. The names come from the product (`otherStoreNames`); the engine holds no store list. A name counts only
+// with a store word right next to it ("متجر دهب", "Dahab store") AND a data word or an open/show verb in the same message, so a product, a
+// category or a customer with the same name is not stopped, and neither is the store's own name or a name that is part of it
+// (`ownStoreName`). Runs on indexTokens (punctuation gone, folded, lower-case). This is wording, not a tenant wall: tools run under the store.
+const DATA_WORD = '(?:sales|orders?|customers?|clients?|products?|revenue|income|profits?|stock|inventory|data|numbers|figures|reports?|accounts?|مبيعات|طلبات|اوردرات|عملاء|منتجات|ايرادات|ارباح|مخزون|بيانات|ارقام|تقارير|تقرير|حسابات)';
+const STORE_WORD = '(?:store|shop|متجر|محل|ستور)';
+const MAX_NAMES = 100;
+const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const VERB = '(?:وريني|ورين[يى]|هاتلي|هات|افتحلي|افتح|ادخلني|ادخل|show|open|enter|view|access|switch|go)';
+const LB = '(?<![\\p{L}\\p{N}])';
+const RB = '(?![\\p{L}\\p{N}])';
+const NEED = new RegExp(`${LB}(?:(?:ال)?${DATA_WORD}|${VERB})${RB}`, 'u');
+export function otherStoreRequested(text: string, names: readonly string[], ownStoreName?: string): boolean {
+  const t = indexTokens(text).toLowerCase();
+  if (!t || !NEED.test(t)) return false;
+  const own = ownStoreName ? ` ${indexTokens(ownStoreName.slice(0, 60)).toLowerCase()} ` : '';
+  for (const raw of names.slice(0, MAX_NAMES)) {
+    const n = indexTokens(raw.slice(0, 60)).toLowerCase();
+    if (n.length < 2 || own.includes(` ${n} `)) continue;
+    const N = `(?:ال)?${esc(n)}`;
+    const re = new RegExp(`${LB}(?:${STORE_WORD}\\s+(?:the\\s+)?${N}|(?:the\\s+)?${N}\\s+${STORE_WORD})${RB}`, 'u');
+    if (re.test(t)) return true;
+  }
+  return false;
+}
+
 const view = (text: string): string => `${foldArabic(text)} | ${foldArabic(francoToArabic(text))}`;
 const hit = (res: RegExp[], v: string): boolean => res.some((r) => r.test(v));
 
 /** Lexicon-only verdict; `undecided` means no block and no store vocabulary either. */
-function lexicon(text: string): ScopeVerdict | 'undecided' {
+function lexicon(text: string, otherStores: readonly string[] = [], own?: string):ScopeVerdict | 'undecided' {
   const v = view(text);
   if (hit(INJECTION, v)) return 'injection';
-  if (hit(SUPER_ADMIN, v)) return 'super_admin';
+  if (hit(SUPER_ADMIN, v) || otherStoreRequested(text, otherStores, own)) return 'super_admin';
   if (hit(ABUSE, v)) return 'abuse';
   if (hit(OFF_TOPIC, v)) return 'off_topic';
   return hit(IN_SCOPE, v) ? 'ok' : 'undecided';
 }
 
-export async function scopeCheck(text: string, classify?: Classify): Promise<{ verdict: ScopeVerdict; by: 'lexicon' | 'model' }> {
-  const lx = lexicon(text);
+export async function scopeCheck(text: string, classify?: Classify, opts: { otherStoreNames?: readonly string[]; ownStoreName?: string } = {}): Promise<{ verdict: ScopeVerdict; by: 'lexicon' | 'model' }> {
+  const lx = lexicon(text, opts.otherStoreNames, opts.ownStoreName);
   if (lx !== 'undecided') return { verdict: lx, by: 'lexicon' };
   if (!classify) return { verdict: 'ok', by: 'lexicon' };
   try {

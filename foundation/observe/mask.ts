@@ -36,7 +36,7 @@ export function maskPhone(phone: string | null | undefined): string | null {
 }
 
 /**
- * `ahmad@gmail.com` → `a***@gmail.com`. No `@` masks everything.
+ * `jane@gmail.com` → `j***@gmail.com`. No `@` masks everything.
  * Empty/nullish input returns null.
  */
 export function maskEmail(email: string | null | undefined): string | null {

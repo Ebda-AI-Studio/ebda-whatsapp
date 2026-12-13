@@ -292,6 +292,9 @@ describe('recommendProducts default (Ruling WA-RECS-1)', () => {
       state.storage.sql.exec('ALTER TABLE store_orders DROP COLUMN recs_outcome'); // v49 is re-run with v47 below
       state.storage.sql.exec('ALTER TABLE store_orders DROP COLUMN recs_at');
       state.storage.sql.exec('ALTER TABLE templates DROP COLUMN quality'); // v50 (#171) is re-run with v47 below
+      // v51 (foundation v0.4.13) is re-run with v47 too: its two columns must be gone for the replay to be a real replay
+      state.storage.sql.exec('ALTER TABLE sl_turns DROP COLUMN untrusted');
+      state.storage.sql.exec('ALTER TABLE sl_turns DROP COLUMN tools_offered');
       migrate(state.storage); // an old workspace: done > 0, so no marker is written
     });
     expect(await rows(id, "SELECT 1 FROM workspace_meta WHERE key = 'recs_default_on'")).toEqual([]);

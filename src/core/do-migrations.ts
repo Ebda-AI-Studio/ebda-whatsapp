@@ -631,6 +631,10 @@ export const DO_MIGRATIONS: readonly string[] = [
    ALTER TABLE store_orders ADD COLUMN recs_at INTEGER;`,
   // v50 once #136 (v48) and #168 (v49) are in (merge order #136, #168, #169, #170, #171; the version is the array position, so this stays the LAST entry) (capability templates.quality-rating): Meta's quality score of a template (GREEN / YELLOW / RED / UNKNOWN) from the message_template_quality_update webhook; null = Meta never sent one.
   `ALTER TABLE templates ADD COLUMN quality TEXT;`,
+  // v51 (foundation v0.4.13, smart layer): the safety record of an assistant turn. `untrusted` 1/0 = the turn did / did not carry untrusted content; NULL = stored before this column
+  // existed, which the engine reads as untrusted (never as clean). `tools_offered` = JSON list of the tool names the turn was offered; NULL = no record. Expand-only: two nullable columns.
+  `ALTER TABLE sl_turns ADD COLUMN untrusted INTEGER;
+   ALTER TABLE sl_turns ADD COLUMN tools_offered TEXT;`,
 ];
 
 export function migrate(storage: DurableObjectStorage): void {
