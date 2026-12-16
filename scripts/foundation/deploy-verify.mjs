@@ -94,7 +94,12 @@ export async function runChecks({ base, expectCommit, repo, workflow, worker, cr
       const query = 'query($acc:String!,$script:String!,$since:Time!){viewer{accounts(filter:{accountTag:$acc}){workersInvocationsScheduled(limit:50,filter:{scriptName:$script,datetime_geq:$since}){sum{requests} dimensions{status cron}}}}}';
       const { res, body } = await json(`${CF}/graphql`, { method: 'POST', headers: { authorization: `Bearer ${cfToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ query, variables: { acc: cfAccount, script: worker, since } }) });
       const rows = body?.data?.viewer?.accounts?.[0]?.workersInvocationsScheduled;
-      if (!res.ok || body?.errors || !Array.isArray(rows)) add('one tick seen', false, `could not read the invocation analytics (status ${res.status})`);
+      if (!res.ok || body?.errors || !Array.isArray(rows)) {
+        // a 200 with body.errors is the usual shape of a bad query or a token without Analytics:Read: say WHICH, never the token itself
+        const raw = String(body?.errors?.[0]?.message ?? (Array.isArray(body?.errors) || !body ? '' : 'no workersInvocationsScheduled rows in the response'));
+        const why = (cfToken.length >= 8 ? raw.split(cfToken).join('[token]') : raw).replace(/Bearer\s+\S+/gi, 'Bearer [token]').slice(0, 300);
+        add('one tick seen', false, `could not read the invocation analytics (status ${res.status})${why ? `: ${why}` : ''}`);
+      }
       else {
         const total = rows.reduce((n, r) => n + (r.sum?.requests ?? 0), 0);
         const okCount = rows.filter((r) => r.dimensions?.status === 'success').reduce((n, r) => n + (r.sum?.requests ?? 0), 0);
