@@ -11,6 +11,9 @@ import type { Locale, ToolSpec } from './types';
 export const PROMPT_VERSION = 'sl-prompt-1';
 
 export function canonicalJson(v: unknown): string {
+  // A Date has no own keys: it used to canonicalize to '{}', so two different dates hashed the same. It is its ISO string (an invalid
+  // Date is null, as JSON.stringify spells it).
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? 'null' : JSON.stringify(v.toISOString());
   if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>;
