@@ -91,14 +91,24 @@ export async function runChecks({ base, expectCommit, repo, workflow, worker, cr
   else {
     try {
       const since = new Date(now() - tickWindowMin * 60_000).toISOString();
-      const query = 'query($acc:String!,$script:String!,$since:Time!){viewer{accounts(filter:{accountTag:$acc}){workersInvocationsScheduled(limit:50,filter:{scriptName:$script,datetime_geq:$since}){sum{requests} dimensions{status cron}}}}}';
+      const query = 'query($acc:String!,$script:String!,$since:Time!){viewer{accounts(filter:{accountTag:$acc}){workersInvocationsScheduled(limit:500,orderBy:[datetime_DESC],filter:{scriptName:$script,datetime_geq:$since}){datetime scheduledDatetime cron status}}}}';
       const { res, body } = await json(`${CF}/graphql`, { method: 'POST', headers: { authorization: `Bearer ${cfToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ query, variables: { acc: cfAccount, script: worker, since } }) });
       const rows = body?.data?.viewer?.accounts?.[0]?.workersInvocationsScheduled;
-      if (!res.ok || body?.errors || !Array.isArray(rows)) add('one tick seen', false, `could not read the invocation analytics (status ${res.status})`);
+      if (!res.ok || body?.errors || !Array.isArray(rows)) {
+        // a 200 with body.errors is the usual shape of a bad query or a token without Analytics:Read: say WHICH, never the token itself
+        const raw = String(body?.errors?.[0]?.message ?? (body === null ? 'the answer was not JSON' : Array.isArray(body?.errors) ? '' : 'no workersInvocationsScheduled rows in the response'));
+        // never the token, the Bearer text or the account id; one line, 300 characters
+        const redact = (t, secret, label) => (secret && secret.length >= 8 ? t.split(secret).join(label) : t);
+        const why = redact(redact(raw, cfToken, '[token]'), cfAccount, '[account]').replace(/Bearer\s+\S+/gi, 'Bearer [token]').replace(/\s+/g, ' ').trim().slice(0, 300);
+        add('one tick seen', false, `could not read the invocation analytics (status ${res.status})${why ? `: ${why}` : ''}`);
+      }
       else {
-        const total = rows.reduce((n, r) => n + (r.sum?.requests ?? 0), 0);
-        const okCount = rows.filter((r) => r.dimensions?.status === 'success').reduce((n, r) => n + (r.sum?.requests ?? 0), 0);
-        add('one tick seen', okCount > 0, `${total} scheduled invocation(s) in the last ${tickWindowMin} min, ${okCount} succeeded`);
+        // workersInvocationsScheduled is a RAW dataset: one row per invocation, flat fields, no `count`, `sum` or `dimensions`
+        // (store run 49783125357 said unknown field "sum"). Rows are the count; newest first, up to the query limit.
+        const total = rows.length;
+        const okCount = rows.filter((r) => String(r?.status ?? '').toLowerCase() === 'success').length;
+        // the dataset has been reported empty while crons ran: say so, instead of only "0 invocations"
+        add('one tick seen', okCount > 0, `${total} scheduled invocation(s) in the last ${tickWindowMin} min, ${okCount} succeeded${total === 0 ? ' (an empty answer can also be a lag in the analytics: check the Worker cron triggers if the schedules check passed)' : ''}`);
       }
     } catch (e) {
       add('one tick seen', false, `unreachable: ${e.message}`);
