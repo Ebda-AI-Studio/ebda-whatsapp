@@ -104,5 +104,5 @@ it('loginUrl returns here', () => {
 
 it('maskEmail keeps the first letter and the domain only', async () => {
   const { maskEmail } = await import('./auth');
-  expect(maskEmail('ahmad@gmail.com')).toBe('a***@gmail.com');
+  expect(maskEmail('jane@gmail.com')).toBe('j***@gmail.com');
 });

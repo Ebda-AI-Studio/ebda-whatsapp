@@ -90,7 +90,7 @@ export function decodeEmail(token: string): string | null {
   return typeof email === 'string' && email.includes('@') ? email : null;
 }
 
-/** `ahmad@gmail.com` -> `a***@gmail.com`: enough to recognise the account, not enough to read it off a shared screen. */
+/** `jane@gmail.com` -> `j***@gmail.com`: enough to recognise the account, not enough to read it off a shared screen. */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf('@');
   if (at < 1) return email;

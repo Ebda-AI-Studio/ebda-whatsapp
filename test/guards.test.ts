@@ -1,4 +1,5 @@
 // @repo-guard
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -11,6 +12,33 @@ it('repo carries no legacy brand strings', () => {
 
 it('money code never uses INSERT OR IGNORE (it also swallows CHECK violations: a row with a bad state would vanish); use ON CONFLICT DO NOTHING', () => {
   expect(findMatches(/INSERT OR IGNORE/i, 'src/core/billing')).toEqual([]);
+});
+
+// This repo is public: an owner's or merchant's own mailbox never sits in a tracked file. Same rule and same provider list as the foundation's
+// no-personal-mailbox test. It covers these free-mail providers only, with `@` or its url-encoded form; it does not see git history. Only the
+// exact made-up fixture addresses in MADE_UP pass, and they are built from pieces so this file holds no address of its own.
+const FREE_MAIL = /[a-z0-9._+-]+(?:@|%(?:25)*40)(?:(?:gmail|googlemail|icloud|me|mac|ymail|rocketmail|aol|protonmail|mail|fastmail|tutanota|tuta|hey|hushmail|inbox|qq|163|126|zoho|zohomail)\.com|proton\.me|pm\.me|mail\.ru|web\.de|(?:yahoo|hotmail|outlook|live|msn|gmx|yandex)\.[a-z]{2,3}(?:\.[a-z]{2})?)(?![a-z0-9-])/gi;
+const mailbox = (local: string, domain: string, sign = '@') => `${local}${sign}${domain}`;
+const MADE_UP = new Set(['jane', 'jane.doe'].map((l) => mailbox(l, 'gmail.com')));
+const personalMailboxes = (text: string) => (text.match(FREE_MAIL) ?? []).filter((a) => !MADE_UP.has(a.toLowerCase().replace(/%(?:25)*40/, '@')));
+
+it('the free-mail check sees a real-looking address in both spellings, and passes fixtures and company addresses', () => {
+  for (const domain of ['gmail.com', 'icloud.com', 'proton.me', 'yahoo.co.uk', 'outlook.com']) {
+    expect(personalMailboxes(`(${mailbox('some.person', domain)})`)).toHaveLength(1);
+    expect(personalMailboxes(`?u=${mailbox('some.person', domain, '%40')}&x=1`)).toHaveLength(1);
+  }
+  expect(personalMailboxes(`${mailbox('jane.doe', 'gmail.com')} someone@example.com a@me.ebda.app`)).toEqual([]);
+});
+
+it('no tracked file holds a free-mail address, except the listed fixtures (this repo is public)', () => {
+  const root = join(import.meta.dirname, '..');
+  const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+  expect(files.length).toBeGreaterThan(100);
+  const hits = files.filter((f) => {
+    if (/\.(png|jpe?g|gif|webp|avif|woff2?|ico|pdf|zip|mp4)$/i.test(f)) return false;
+    try { return personalMailboxes(readFileSync(join(root, f), 'utf8')).length > 0; } catch { return false; } // a deleted or linked path
+  });
+  expect(hits, 'files holding a free-mail address (names only)').toEqual([]);
 });
 
 it('core never names the Ebda brand', () => {
