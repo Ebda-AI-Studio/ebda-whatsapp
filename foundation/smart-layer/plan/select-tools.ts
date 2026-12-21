@@ -49,10 +49,14 @@ export function selectTools(q: string, tools: ToolSpec[], reg: RegistryView, o: 
     for (const w of qt) for (const d of doc) if (matches(w, d)) { score++; break; }
     for (const w of ctxTokens) for (const d of doc) if (matches(w, d)) { score += CONTEXT_WEIGHT; break; }
     score += (o.vectorScores?.get(t.name) ?? 0) * 3;
-    return { t, score };
+    // How many words of the question sit in the screen's TITLE: of two equal scores the one named for the asked action ranks first (it was the alphabet: «Backorders» beat «Cancel an order»).
+    const title = new Set(tokens(`${cap.title.ar} ${cap.title.en}`));
+    let inTitle = 0;
+    for (const w of qt) for (const d of title) if (matches(w, d)) { inTitle++; break; }
+    return { t, score, inTitle };
   });
   const pinned = scored.filter((s) => always.has(s.t.name));
-  const rest = scored.filter((s) => !always.has(s.t.name) && s.score > 0).sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
+  const rest = scored.filter((s) => !always.has(s.t.name) && s.score > 0).sort((a, b) => b.score - a.score || b.inTitle - a.inTitle || a.t.name.localeCompare(b.t.name));
   // Paired tools (a find tool and the change tools it serves) travel as one group, in either direction; a group that does not fit whole is cut down to the tool that matched, while a slot is free, so the cap holds.
   const byName = new Map(scored.filter((s) => !always.has(s.t.name)).map((s) => [s.t.name, s.t]));
   const partnersOf = (t: ToolSpec): ToolSpec[] => {

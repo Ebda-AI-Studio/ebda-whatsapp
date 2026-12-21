@@ -1,7 +1,7 @@
 {
   "name": "@ebda/foundation",
-  "version": "0.4.15",
-  "foundationCommit": "daac29f9477ee3d4c63b51d2e4461a34f8b8f8af",
+  "version": "0.4.25",
+  "foundationCommit": "536289d0a29f021ac505362325772a077af46e61",
   "private": true,
   "license": "UNLICENSED",
   "exports": {
@@ -40,6 +40,8 @@
     "./slugs": "./slugs.ts",
     "./smart-layer": "./smart-layer/index.ts",
     "./smart-layer-bypass": "./smart-layer-bypass.ts",
+    "./snow.css": "./snow.css",
+    "./snowfall": "./snowfall.ts",
     "./social-icons": "./social-icons.ts",
     "./studio-pages": "./studio-pages.ts",
     "./tech": "./tech.ts",
