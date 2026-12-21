@@ -27,11 +27,12 @@
 set -uo pipefail
 pr="${1:?usage: merge-gate.sh <pr> <expected-head-sha> [--repo R] [--polls N] [--interval S] [--max-wait-min M] [--dry-run]}"
 want="${2:?expected head sha required}"; shift 2
-repo=""; wfdir=""; polls=3; interval=30; maxmin=180; dry=0
+repo=""; wfdir=""; polls=3; interval=30; maxmin=180; dry=0; protected_review=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --repo) repo="$2"; shift 2 ;; --workflows) wfdir="$2"; shift 2 ;; --polls) polls="$2"; shift 2 ;; --interval) interval="$2"; shift 2 ;;
     --max-wait-min) maxmin="$2"; shift 2 ;; --dry-run) dry=1; shift ;;
+    --protected-review) protected_review=1; shift ;;
     *) echo "merge-gate: unknown option $1" >&2; exit 64 ;;
   esac
 done
@@ -60,7 +61,7 @@ fi
 # Canon guards evaluated on every poll that is otherwise green: prints "" (pass), "refuse:<why>" or "wait:<why>".
 #   M02 red main: the newest completed push run of workflow $MERGE_GATE_MAIN_WORKFLOW (default CI; "none" disables) on main failed or timed out
 #       => only a PR labelled fixes-main-red (the ONE canonical name, same as the Store gate) may merge. An unreadable run list waits (fail closed),
-#       an absent workflow passes. The old name `fixes-main` is accepted nowhere.
+#       an absent workflow passes. ALSO red: an OPEN issue labelled ci-main-red or titled "...red on main" (the scheduled full lane is not a push run; an erroring lookup refuses). The old name `fixes-main` is accepted nowhere.
 #   D05-002 Ahmad-final: a PR touching money/auth paths or a DESTRUCTIVE migration needs (a) the `needs-ahmad` label AND (b) a PR comment from an
 #       allowlisted login ($MERGE_GATE_APPROVAL_LOGINS, comma separated; default voidengineer-911 in ops/, OS_PERSONAL_OWNER from os.env in os/ops/) of the form
 #       `Approval-Entry: <REG-, DEC-, RULING- or STAMP- id, e.g. STAMP-RULINGS-1> quote: "<Ahmad's words, 12+ chars>" head=<first 7 of the head sha>` on its own line, so a later push needs a fresh approval (the id names a register / DECISIONS entry that quotes him; the gate cannot read the
@@ -75,7 +76,13 @@ fi
 #       sensitive PR a missing review status waits. A non-sensitive PR with no artifact passes (the money/risky gates demand a review where it matters).
 # test seams: MERGE_GATE_FILES_CMD (changed paths, one per line), MERGE_GATE_DIFF_CMD (the PR diff), MERGE_GATE_COMMENTS_CMD (JSON array of {login,body}),
 #             MERGE_GATE_AUTHOR_SESSION_CMD (head commit message), MERGE_GATE_REVIEW_SESSION_CMD (the review artifact description); with MERGE_GATE_VIEW_CMD
-#             set an unset seam reads as empty. MERGE_GATE_LABELS_CMD (PR label names, one per line), MERGE_GATE_MAIN_RUNS_CMD (the main run list JSON).
+#             set an unset seam reads as empty. MERGE_GATE_LABELS_CMD (PR label names, one per line), MERGE_GATE_MAIN_RUNS_CMD (the main run list JSON), MERGE_GATE_MAIN_ISSUES_CMD (open issues JSON: number,title,labels).
+bounded() { # bounded <cmd...>: run with a wall-clock limit (timeout, else perl alarm, else unbounded); a timeout is a non-zero exit
+  local s="${MERGE_GATE_LOOKUP_TIMEOUT_S:-30}"
+  if command -v timeout >/dev/null 2>&1; then timeout "$s" "$@"
+  elif command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV' "$s" "$@"
+  else "$@"; fi
+}
 canon_labels() {
   if [ -n "${MERGE_GATE_LABELS_CMD:-}" ]; then eval "$MERGE_GATE_LABELS_CMD"
   else gh pr view "$pr" --repo "$repo" --json labels --jq '.labels[].name'; fi
@@ -84,8 +91,34 @@ canon_run() { # canon_run <seam var> <gh command...>: the seam if set, empty in 
   local sv="$1"; shift
   if [ -n "${!sv:-}" ]; then eval "${!sv}"; elif [ -n "${MERGE_GATE_VIEW_CMD:-}" ]; then return 0; else "$@"; fi
 }
+# --protected-review enables this check only for a verified review verdict.
+# Run the verifier only from the immutable protected base.
+read_protected_review() (
+  local base_branch encoded_branch base target_root snapshot result
+  [[ "$repo" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || return 1
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  base_branch="$(bounded gh api "repos/$repo" --jq .default_branch)" || return 1
+  [ -n "$base_branch" ] || return 1
+  encoded_branch="$(jq -nr --arg branch "$base_branch" '$branch | @uri')" || return 1
+  base="$(bounded gh api "repos/$repo/branches/$encoded_branch" --jq .commit.sha)" || return 1
+  [[ "$base" =~ ^[0-9a-f]{40}$ ]] || return 1
+  # --workflows locates the consumer checkout even when the caller is in Foundation.
+  target_root="$(git -C "$wfdir" rev-parse --show-toplevel)" || return 1
+  if ! git -C "$target_root" cat-file -e "$base^{commit}" 2>/dev/null; then
+    bounded git -C "$target_root" fetch --no-tags --no-recurse-submodules "https://github.com/$repo.git" "$base" >&2 || return 1
+  fi
+  git -C "$target_root" cat-file -e "$base:.github/protected-review-provenance.json" 2>/dev/null || return 1
+  snapshot="$(mktemp -d)" || return 1
+  trap 'rm -rf -- "$snapshot"' EXIT
+  local files=(scripts/ci/protected-review.mjs scripts/ci/review-policy-github.mjs
+    scripts/ci/review-provenance.mjs scripts/foundation/protected-provenance-policy.mjs)
+  git -C "$target_root" archive "$base" "${files[@]}" | tar -xf - -C "$snapshot" || return 1
+  result="$(bounded node "$snapshot/scripts/ci/protected-review.mjs" "$repo" "$pr" "$sha")" || return 1
+  jq -e --arg base "$base" '.ok == true and .baseCommit == $base' <<<"$result" >/dev/null
+)
+
 canon_verdict() {
-  local labels mwf runs last
+  local labels mwf runs last issues
   # test mode: a faked PR view (MERGE_GATE_VIEW_CMD) with neither canon seam has no gh to ask; production never sets MERGE_GATE_VIEW_CMD.
   [ -z "${MERGE_GATE_VIEW_CMD:-}" ] || [ -n "${MERGE_GATE_LABELS_CMD:-}" ] || return 0
   labels="$(canon_labels 2>/dev/null)" || { echo "wait:could not read the PR labels"; return 0; }
@@ -98,6 +131,31 @@ canon_verdict() {
       || { echo "wait:could not parse the main CI runs"; return 0; }
     case "$last" in
       failure*|timed_out*) echo "refuse:main is red ($mwf ${last%% *} at ${last#* }); only PRs labelled fixes-main-red may merge (canon M02)"; return 0 ;;
+    esac
+    # the scheduled full lane / nightly are not push runs: ci.yml notify-failure opens ONE issue labelled ci-main-red (title "CI full lane is red on main")
+    # while main is red there, so an OPEN such issue also makes main red. A lookup that errors refuses (fail closed, never assume green).
+    # time-bounded (MERGE_GATE_LOOKUP_TIMEOUT_S, default 30): a hung `gh` can never stall the gate; a timeout is an error, so it refuses (fail closed)
+    if [ -n "${MERGE_GATE_MAIN_ISSUES_CMD:-}" ]; then issues="$(bounded bash -c "$MERGE_GATE_MAIN_ISSUES_CMD" 2>/dev/null)" || issues="__ERR__"
+    elif [ -n "${MERGE_GATE_VIEW_CMD:-}" ]; then issues="[]"
+    else issues="$(bounded gh issue list --repo "$repo" --state open --limit 100 --json number,title,labels 2>/dev/null)" || issues="__ERR__"; fi
+    [ "$issues" != "__ERR__" ] || { echo "refuse:could not read the open main-red issues (lookup failed; fails closed); only PRs labelled fixes-main-red may merge (canon M02)"; return 0; }
+    last="$(jq -r '[.[] | select(((.labels // []) | map(.name // .) | index("ci-main-red")) or ((.title // "") | test("red on main"; "i")))] | first // empty | "#\(.number)"' <<<"$issues" 2>/dev/null)" \
+      || { echo "refuse:could not parse the open main-red issues (fails closed); only PRs labelled fixes-main-red may merge (canon M02)"; return 0; }
+    [ -z "$last" ] || { echo "refuse:main is red (open main-red issue $last); only PRs labelled fixes-main-red may merge (canon M02). After the fix merges, a green full run closes the issue: gh workflow run ci.yml --repo $repo --ref main -f mutation=true"; return 0; }
+  fi
+  local protected_ok=0 review_description
+  if [ "$protected_review" = 1 ]; then
+    review_description="$(bounded gh api "repos/$repo/commits/$sha/status" \
+      --jq '[.statuses[] | select(.context == "AI review")][0].description // ""' 2>/dev/null)" ||
+      { echo "wait:could not read exact-head protected review status"; return 0; }
+    case "$review_description" in
+      "Verified protected review: "*)
+        if ! read_protected_review 2>/dev/null; then
+          echo "refuse:protected review is no longer valid on this exact head"
+          return 0
+        fi
+        protected_ok=1
+        ;;
     esac
   fi
   # D05-002 Ahmad-final on money/auth paths and destructive migrations
@@ -142,6 +200,8 @@ canon_verdict() {
       echo "refuse:needs-ahmad is on, but no comment from [$logins] has the line 'Approval-Entry: <REG|DEC-id> quote: \"<Ahmad's words, 12+ chars>\" head=$hd' for THIS head (files: $sens) (canon D05-002, rule 11)"; return 0
     fi
   fi
+  # Fresh protected evidence already authenticated separate author and reviewer identities.
+  [ "$protected_ok" = 1 ] && return 0
   # D05-002 reviewer session is never the author session (fail closed)
   # gh status is checked on the capture itself (a pipe to sed would hide a failing gh and read as "no session" = pass): fail closed.
   local araw rraw author reviewer
@@ -194,6 +254,24 @@ evaluate() {
       else "ok" end'
 }
 
+# Merge. On a repo whose main has a merge_queue rule GitHub refuses --delete-branch and wants the FULL 40-char sha: enqueue without -d and
+# exit 0 only when the PR is really queued (or already merged). No queue: today's behaviour. MERGE_GATE_MQ_ON (true|false) is the test seam.
+merge_pr() { # merge_pr <method>
+  local m="$1" mq full q=""
+  mq="${MERGE_GATE_MQ_ON:-$(gh api "repos/$repo/rules/branches/main" --jq 'any(.[]; .type=="merge_queue")' 2>/dev/null)}"
+  if [ "$mq" != true ]; then gh pr merge "$pr" --repo "$repo" "--$m" --delete-branch --match-head-commit "$sha"; return $?; fi
+  # Pin to the EVALUATED commit ($sha comes from the same PR read the checks were judged on, already the full oid). Never re-read the head
+  # here: a push between the green polls and this call would be merged unreviewed (TOCTOU). A non-40-hex $sha refuses.
+  full="$sha"
+  [[ "$full" =~ ^[0-9a-f]{40}$ ]] || { echo "merge-gate: merge queue repo: the evaluated head sha of PR $pr is not a full 40-char oid; not merging" >&2; return 2; }
+  gh pr merge "$pr" --repo "$repo" "--$m" --match-head-commit "$full" || return $?
+  for _ in 1 2 3 4 5; do
+    q="$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){isInMergeQueue state}}}' -f o="${repo%%/*}" -f r="${repo#*/}" -F n="$pr" --jq '.data.repository.pullRequest | "\(.isInMergeQueue) \(.state)"' 2>/dev/null)"
+    case "$q" in "true "*) echo "merge-gate: PR $pr is in the merge queue"; return 0 ;; *" MERGED") echo "merge-gate: PR $pr already merged by the queue"; return 0 ;; esac
+    sleep "${MERGE_GATE_MQ_SLEEP:-3}"
+  done
+  echo "merge-gate: PR $pr was NOT confirmed in the merge queue (last: ${q:-unreadable}); treat as not merged" >&2; return 2
+}
 deadline=$((SECONDS + ${MERGE_GATE_MAX_WAIT_S:-$((maxmin * 60))})); streak=0; sha=""; ticks=0
 while :; do
   json="$(view 2>/dev/null)" || json=""
@@ -210,7 +288,7 @@ while :; do
         if [ "$streak" -ge "$polls" ]; then
           if [ "$dry" = 1 ]; then echo "merge-gate: DRY RUN, would merge $pr at $sha"; exit 0; fi
           if [ -n "${MERGE_GATE_MERGE_CMD:-}" ]; then eval "$MERGE_GATE_MERGE_CMD"; exit $?; fi
-          gh pr merge "$pr" --repo "$repo" --squash --delete-branch --match-head-commit "$sha"; exit $?
+          merge_pr squash; exit $?
         fi ;;
     refuse:*) echo "merge-gate: REFUSED PR $pr: ${v#refuse:}" >&2; exit 1 ;;
     *) streak=0; echo "merge-gate: waiting (${v#wait:})" ;;

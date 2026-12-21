@@ -1,8 +1,12 @@
 import type { Capability, GuardConfig, Violation } from './capability';
 
+/** YAML: a single-quoted scalar writes a quote as '' (nothing else is an escape); a double-quoted one uses \" and \\ . */
 const unquote = (s: string): string => {
   const t = s.trim();
-  return t.length >= 2 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) ? t.slice(1, -1) : t;
+  if (t.length < 2) return t;
+  if (t.startsWith("'") && t.endsWith("'")) return t.slice(1, -1).replaceAll("''", "'");
+  if (t.startsWith('"') && t.endsWith('"')) return t.slice(1, -1).replaceAll(/\\(["\\])/g, '$1');
+  return t;
 };
 
 /** Minimal YAML subset: scalars, quoted scalars, block lists of strings. Unknown keys are kept (callers ignore them). No front matter -> data {}. */

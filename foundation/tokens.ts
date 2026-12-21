@@ -156,6 +156,23 @@ export function fontFaceCss(baseUrl: string): string {
   ).join('\n');
 }
 
+/**
+ * ONE CSS string for a surface that builds its HTML in code (accounts, status, a Worker page) and cannot `@import` tokens.css (SURFACE-CSS-1):
+ * the colour roles + font variable (values read from TOKENS / ROLES / INFO, so they cannot drift from tokens.css), the self-hosted Plex `@font-face`
+ * block, and the Arabic reset (no letter-spacing on Arabic: it breaks joining). Emit it once in the page `<style>`; serve the woff2 files at `fontBaseUrl`.
+ */
+export function surfaceCss(fontBaseUrl: string): string {
+  const r = ROLES;
+  const vars = [
+    ['night', TOKENS.night], ['gold', TOKENS.gold], ['lift', TOKENS.lift], ['cream', TOKENS.cream],
+    ['night-surface', r.night.surface], ['night-line', r.night.line], ['night-text', r.night.text], ['night-muted', r.night.muted],
+    ['cream-app', TOKENS.cream], ['cream-ink', r.cream.ink], ['cream-line', r.cream.line], ['cream-line-strong', r.cream.lineStrong], ['cream-muted', r.cream.muted],
+    ['info', INFO.solid], ['info-ink', INFO.ink], ['info-dark', INFO.dark.solid], ['info-ink-dark', INFO.dark.ink],
+    ['font-ui', FONT.stack],
+  ].map(([k, v]) => `--ebda-${k}:${v};`).join('');
+  return `${fontFaceCss(fontBaseUrl)}\n:root{${vars}}\nhtml:lang(ar),html:lang(ar) :is(body,h1,h2,h3,h4,h5,h6,p,a,button,input,label){letter-spacing:0}`;
+}
+
 /** Cookie bar spec (design/DESIGN.md "Cookie bar"): docked bottom, full width, never mid-screen, never over a CTA or form control. */
 export const COOKIE_BAR = { dock: 'bottom', maxLinesDesktop: 1, maxLinesPhone: 2, buttonMinHeight: 44, z: 55, maxHeightDesktop: 72, desktopMinWidth: 768 } as const;
 
