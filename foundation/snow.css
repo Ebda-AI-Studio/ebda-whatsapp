@@ -1,0 +1,49 @@
+/*
+ * Snowfall layer (SNOW-EFFECT-1216). Markup the host renders (see snowfall.ts):
+ *   <div class="ebda-snow" aria-hidden="true" data-paused="false">
+ *     <svg class="ebda-flake" viewBox="0 0 24 24" style="--x:12%;--s:22px;--d:11s;--delay:-4s;--drift:30px;--o:.7"><path d="..."/></svg> ...
+ *   </div>
+ * CSS transforms only: no layout, no per-frame JS. A fixed layer above the page that never takes a click or a focus.
+ */
+.ebda-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* above the page content, below modal layers (dialogs, drawers, the cookie bar sit above 50) */
+  z-index: 40;
+  contain: layout paint style;
+}
+.ebda-flake {
+  position: absolute;
+  top: 0;
+  /* logical start edge: the same sky in RTL and LTR */
+  inset-inline-start: var(--x, 50%);
+  width: var(--s, 20px);
+  height: var(--s, 20px);
+  fill: none;
+  stroke: var(--ebda-snow-color, #dce9f5);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  /* a hairline dark edge so a flake reads on a white page as well as on a dark one */
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.22));
+  opacity: var(--o, 0.7);
+  transform: translate3d(0, -40px, 0);
+  animation: ebda-snow-fall var(--d, 12s) linear var(--delay, 0s) infinite;
+  will-change: transform;
+}
+.ebda-snow[data-paused="true"] .ebda-flake {
+  animation-play-state: paused;
+}
+@keyframes ebda-snow-fall {
+  to {
+    transform: translate3d(var(--drift, 0px), calc(100vh + 40px), 0)
+      rotate(180deg);
+  }
+}
+/* A visitor who asked for less motion gets no snow at all (the host also mounts nothing). */
+@media (prefers-reduced-motion: reduce) {
+  .ebda-snow {
+    display: none;
+  }
+}
