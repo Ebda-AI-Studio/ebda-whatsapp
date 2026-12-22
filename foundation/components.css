@@ -180,3 +180,28 @@
 .ebda-fluid-title { font-size: var(--ebda-fluid-text-title); }
 .ebda-fluid-display { font-size: var(--ebda-fluid-text-display); }
 @container (min-width: 40rem) { .ebda-cq-split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ebda-fluid-gap); } }
+
+/* TABLE-PINNED-ACTIONS-1222: wide tables scroll inside their own box, never the page, and the actions column stays at the end edge (right in English, left in Arabic).
+   `.ebda-table-scroll` on the box, `.ebda-pin-end` on the last `th` and every last `td`; `watchPinnedTable` (table.ts) draws the hairline and measures the column.
+   The product sets `--ebda-table-ground` to the table's own opaque surface colour.
+   The box is its own scroll container, so the table header cannot stay below the page header while the page scrolls. It can stick only to the box, when the product limits the box height. */
+.ebda-table-scroll {
+  max-inline-size: 100%; min-inline-size: 0; overflow-x: auto;
+  scroll-padding-inline-end: var(--ebda-pin-width, 0px);
+}
+.ebda-pin-end {
+  position: sticky; inset-inline-end: 0; z-index: var(--ebda-layer-sticky);
+  background: var(--ebda-table-ground, var(--ebda-cream-app));
+}
+.ebda-pin-end:focus-within { z-index: calc(var(--ebda-layer-sticky) + 1); }
+.ebda-pin-end::before {
+  content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 1px;
+  background: transparent;
+}
+.ebda-table-scroll[data-more] .ebda-pin-end::before { background: var(--ebda-table-line, var(--ebda-cream-line-strong)); }
+.ebda-pin-end :is(a, button) { min-block-size: 44px; min-inline-size: 44px; }
+.ebda-pin-end a:not([role="menuitem"]) { display: inline-flex; align-items: center; justify-content: center; }
+/* Phones: the pinned column takes at most 40vw. Table cells ignore a width limit, so it sits on the cell's content: put the row's actions in one wrapper. */
+@media (max-width: 40rem) {
+  .ebda-pin-end > * { max-inline-size: 40vw; flex-wrap: wrap; overflow-wrap: anywhere; }
+}
