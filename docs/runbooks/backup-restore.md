@@ -1,7 +1,7 @@
 # Backup and restore (Ebda Chat)
 
 ## What runs
-- Every workspace Durable Object arms a daily alarm for **02:00 Africa/Cairo** on its first ingest. The alarm writes
+- Every workspace Durable Object arms a daily alarm for **02:00 Africa/Cairo** on its first ingest (or when the daily pass finds it holds data). The alarm writes
   `backups/<workspaceId>/<YYYY-MM-DD>/{contacts,conversations,messages,message_status_events,notes,conversation_tags,templates,uploads}.ndjson` and `manifest.json`
   (row count + sha256 per table, schema version) to R2 bucket **`ebda-wa-backups`**, then schedules the next one for 02:00 (the backup is a task in the DO scheduler: a failed run is retried with backoff from 30 s up to 1 h and logs `{alert:'backup_failed'}` each time).
 - All tables are read in one transaction, so a snapshot is consistent even while messages arrive.
@@ -13,7 +13,7 @@ Cost if wrong: a restore may contain a tag or recipient row for a contact create
 
 ## Mac copy
 `scripts/backup-pull.sh [date]` mirrors one night's backups plus a D1 export to `~/Backups/ebda-whatsapp/<date>/`,
-asserts every file's line count against the manifest, keeps 30 days (prunes only `YYYY-MM-DD` folders), exports D1 first, and skips (then reports, exit 1) workspaces that have no snapshot yet.
+asserts every file's line count against the manifest, keeps 30 days (prunes only `YYYY-MM-DD` folders, when it runs), keeps the folder owner-only and out of Time Machine (the disk itself must be encrypted: FileVault), exports D1 first, and skips (then reports, exit 1) workspaces that have no snapshot yet.
 Install the daily 04:00 job only when Ahmad approves (it is not installed):
 `cp ops/com.ebda.wa-backup-pull.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.ebda.wa-backup-pull.plist`
 
@@ -35,7 +35,13 @@ With the secret `BACKUP_HMAC_KEY` set (at least 32 characters; `npx wrangler sec
 
 ## Drill
 `test/backup.test.ts` runs export → import → equal counts and hashes, the corrupted-file case and the non-empty-target case on every test run.
-A live drill on the real account is part of the launch checklist.
+`scripts/restore-drill.mjs` restores one night's snapshot of every workspace into a local workerd with `importSnapshot`, exports each again and compares row by row. It is read-only on Cloudflare and removes everything it wrote when it ends or is stopped (a `kill -9` is the one thing it cannot catch: then delete `$TMPDIR/ebda-wa-drill-*`).
+- Made-up data (what `test/restore-drill.test.ts` runs in CI): `node scripts/restore-drill.mjs --dir <folder> --date YYYY-MM-DD`.
+- Real data: `BACKUP_HMAC_KEY=... node scripts/restore-drill.mjs --from-r2`. It brings customer data onto the machine, so it needs Ahmad's yes first.
+- It FAILS on a missing or empty snapshot. Two kinds are listed apart and do not fail it: a deleted (offboarded) workspace, and one created after that night's 02:00.
+- Not covered: R2 bodies and media, and the erasure filtering of a real recovery (the drill holds no `ERASURE_HMAC_KEY`).
+- A workspace arms its nightly backup when a message arrives, when one of its scheduled tasks runs, or when the daily pass finds it holds data (so settings-only workspaces get a snapshot from the second night on).
+- The Mac copy (`backup-pull.sh`) holds every backed-up table; the drill itself reads R2.
 
 ## Erasure vs backups
 `DELETE /api/v1/stores/:storeId/contacts/:waId` (owner or super admin) erases the contact from the live workspace and its R2 bodies.
