@@ -38,7 +38,7 @@
 - Name: always "Ebda WhatsApp" (BRAND-NAME-1), under Ebda AI Studio (BRAND-ARCH-1); never bare "Ebda". Zero "Force", "FWB", "WBS", "forcemediakw", "force-ai", `force_` strings anywhere in the repo (guard test in Task 0.1).
 - `src/core/**` must not contain the strings `ebda`, `Ebda`, `إبدأ`, `ابدأ` (guard test in Task 0.1); brand and Ebda-only behaviour live in `src/addons/ebda/**` and config.
 - Cloudflare only: no Neon, Railway, Redis, Inngest, OneSignal. Sentry is the one allowed error tracker (project `ebda-whatsapp`, org `whisky11`).
-- Cloudflare account: personal/Whisky 11 (`wrangler whoami` must show `as.montaseer@gmail.com` before any deploy).
+- Cloudflare account: personal/Whisky 11 (`wrangler whoami` must show that account before any deploy).
 - No preview/staging environments (INFRA-PREVIEW-1): production only, new behaviour behind switches.
 - Wake on webhooks/events only: no polling, no crons shorter than 1 h.
 - Every write path is tenant-scoped by construction: the only way to touch tenant data is `env.WORKSPACE_DO.get(idFromName(workspaceId))`; D1 holds no message content.
@@ -262,7 +262,7 @@ Blocked until Ahmad has done Ahmad-only item (1).
 **Files:**
 - Create: `scripts/seed-spike.mjs`, `docs/spike/2026-10-report.md`, `docs/RULINGS.md`
 
-- [ ] **Step 1:** `npx wrangler whoami` shows `as.montaseer@gmail.com`. Create the resources: `wrangler d1 create ebda-wa-platform`, `wrangler queues create ebda-wa-send`, `wrangler queues create ebda-wa-send-dlq`, `wrangler r2 bucket create ebda-wa-media`; apply `migrations/d1/0001_platform.sql` with `--remote`; Ahmad sets the secrets (`META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_SYSTEM_TOKEN`).
+- [ ] **Step 1:** `npx wrangler whoami` shows the personal/Whisky 11 account. Create the resources: `wrangler d1 create ebda-wa-platform`, `wrangler queues create ebda-wa-send`, `wrangler queues create ebda-wa-send-dlq`, `wrangler r2 bucket create ebda-wa-media`; apply `migrations/d1/0001_platform.sql` with `--remote`; Ahmad sets the secrets (`META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_SYSTEM_TOKEN`).
 - [ ] **Step 2:** `npx wrangler deploy --var COMMIT_SHA:$(git rev-parse --short HEAD)`; verify `curl -s https://ebda-wa.<subdomain>.workers.dev/health | jq .commit` equals the HEAD short sha.
 - [ ] **Step 3:** `node scripts/seed-spike.mjs --phone-number-id <test pnid> --waba <id>` inserts workspace `ws-spike` + the number into remote D1. In the Meta app, set the webhook URL `https://ebda-wa.<subdomain>.workers.dev/meta/webhook` with the verify token, and subscribe to `messages`. Meta's "Verify and save" succeeding is the GET-path proof.
 - [ ] **Step 4:** Ahmad sends 1 message to open the 24 h window, then 30 messages (mixed Arabic, emoji, one >1 KB, one image) at roughly 1 every 10 s, then 5 more after 15 minutes idle (DO cold start). Record on the phone: every text got exactly one reply; the image got stored as `type='image'` (no reply needed in the spike).

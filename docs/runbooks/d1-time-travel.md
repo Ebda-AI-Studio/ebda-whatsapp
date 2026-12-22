@@ -5,7 +5,7 @@ InstaPay requests, billing audit and the ledger mirror. It holds **no message co
 Time Travel is Cloudflare's point-in-time restore for D1: no setup, the history is always kept (30 days on the Workers Paid plan this account uses).
 
 Check the flags against your installed Wrangler before you rely on this page: `npx wrangler d1 time-travel --help` and `npx wrangler d1 time-travel restore --help`.
-`npx wrangler whoami` must show the personal account (`as.montaseer@gmail.com`) first. These commands act on the live database.
+`npx wrangler whoami` must show the owner's personal Cloudflare account first (the login is not written here: this repo is public). These commands act on the live database.
 
 ## Always first: remember where you are
 ```
