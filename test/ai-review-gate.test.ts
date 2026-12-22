@@ -143,14 +143,14 @@ describe('which verdict a head gets', () => {
     expect(state({ mode: 'pass' })).toBe('success');
     expect(state({ mode: 'review', classify: 'success', risky: 'false', review: 'skipped' })).toBe('success');
     expect(state({ mode: 'review', classify: 'success', risky: 'true', review: 'success' })).toBe('success');
-    for (const v of [
+    const failures: Record<string, string>[] = [
       { mode: 'fail' },
       { mode: 'review', classify: 'failure', risky: 'false', review: 'skipped' },
       { mode: 'review', classify: 'success', risky: 'true', review: 'skipped' },
       { mode: 'review', classify: 'success', risky: 'true', review: 'cancelled' },
       { mode: 'protected', classify: 'success' },
-    ])
-      expect(state(v), JSON.stringify(v)).toBe('failure');
+    ];
+    for (const v of failures) expect(state(v), JSON.stringify(v)).toBe('failure');
   });
   it('the model answer counts only as a full verdict', () => {
     expect(parseVerdict({ structured_output: { summary: 'ok', findings: [] } }).ok).toBe(true);
