@@ -6,6 +6,7 @@
     "myebda": { "csp": "enforced", "hsts": { "minAge": 31536000 }, "frameAncestorsAllow": ["'self'", "'none'"], "uses": ["posthog", "sentry", "cloudflare-insights", "fonts"] },
     "admin": { "csp": "enforced", "hsts": { "minAge": 31536000, "includeSubDomains": true }, "frameAncestorsAllow": ["'none'"], "uses": ["posthog", "sentry", "cloudflare-insights", "fonts"] },
     "accounts": { "csp": "enforced", "hsts": { "minAge": 31536000, "includeSubDomains": true }, "frameAncestorsAllow": ["'none'"], "firstPartyOnly": true, "uses": [] },
+    "api": { "csp": "enforced", "hsts": { "minAge": 31536000, "includeSubDomains": true }, "frameAncestorsAllow": ["'none'"], "firstPartyOnly": true, "uses": [] },
     "embed": { "csp": "report-only-ok", "hsts": { "minAge": 31536000 }, "frameAncestorsAllow": ["*"], "uses": ["posthog", "sentry"] }
   },
   "requiredHeaders": { "x-content-type-options": "nosniff", "referrer-policy": "*" },

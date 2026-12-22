@@ -22,7 +22,7 @@
 # checkout, pass --workflows <target checkout>/.github/workflows (or run from the target checkout via the installed gate);
 # without it the gate refuses (exit 2) rather than demand this repo's checks from another repo's PR (2026-11-12: ebda-whatsapp
 # #72 waited 90 min for ebda-foundation's "OS brain Worker" / "PR sanity").
-# test seams: MERGE_GATE_VIEW_CMD (prints the `gh pr view --json state,headRefOid,mergeable,statusCheckRollup` JSON),
+# test seams: MERGE_GATE_VIEW_CMD (prints the `gh pr view --json state,headRefOid,mergeable,statusCheckRollup,changedFiles,isDraft` JSON),
 #             MERGE_GATE_MERGE_CMD (replaces the final gh pr merge), MERGE_GATE_REQUIRED_JSON, MERGE_GATE_MAX_WAIT_S, MERGE_GATE_MAX_TICKS.
 set -uo pipefail
 pr="${1:?usage: merge-gate.sh <pr> <expected-head-sha> [--repo R] [--polls N] [--interval S] [--max-wait-min M] [--dry-run]}"
@@ -67,13 +67,13 @@ fi
 #       `Approval-Entry: <REG-, DEC-, RULING- or STAMP- id, e.g. STAMP-RULINGS-1> quote: "<Ahmad's words, 12+ chars>" head=<first 7 of the head sha>` on its own line, so a later push needs a fresh approval (the id names a register / DECISIONS entry that quotes him; the gate cannot read the
 #       register, so WHO may post it is the control: Ahmad, or the Opus main session ONLY when such an entry covers the PR or class, constitution rule 11).
 #       No bypass label waives either. Sensitive = MERGE_GATE_SENSITIVE_RE (default: auth, payments, billing, refunds, payouts, checkout, ledger, gateway,
-#       login/mfa/oauth/password/rbac code) outside tests/, test/, docs/, fixtures/, __fixtures__ at the repo or package root (apps|packages|services|libs/<x>/), *.md and
+#       login/mfa/oauth/password/rbac code, and the whole identity service apps/accounts: src, migrations, scripts, wrangler.jsonc) outside tests/, test/, docs/, fixtures/, __fixtures__ at the repo or package root (apps|packages|services|libs/<x>/), *.md and
 #       *.test.* files; a migration (migrations/, drizzle/, *.sql) is sensitive when its added lines hold DROP, RENAME, TRUNCATE, DELETE FROM or UPDATE without WHERE,
 #       when it only removes lines or is deleted/renamed, or when its diff cannot be read (additive ADD COLUMN / CREATE TABLE / CREATE
 #       INDEX is covered by the migration guard). The refusal lists every file that triggered it.
 #   D05-002 reviewer is never the author's session, FAIL CLOSED: the head commit's `Claude-Session:` trailer id must differ from the id in the review
-#       artifact (commit status `controller/review` on the head sha, description `session=<id> ...`). A review status without `session=` refuses; on a
-#       sensitive PR a missing review status waits. A non-sensitive PR with no artifact passes (the money/risky gates demand a review where it matters).
+#       artifact (commit status `controller/review` on the head sha, description `session=<id> ...`). EVERY PR needs it with state success: a missing or
+#       pending status waits, any other state (a posted BLOCK) refuses, a status without `session=` refuses. An unposted BLOCK therefore cannot merge.
 # test seams: MERGE_GATE_FILES_CMD (changed paths, one per line), MERGE_GATE_DIFF_CMD (the PR diff), MERGE_GATE_COMMENTS_CMD (JSON array of {login,body}),
 #             MERGE_GATE_AUTHOR_SESSION_CMD (head commit message), MERGE_GATE_REVIEW_SESSION_CMD (the review artifact description); with MERGE_GATE_VIEW_CMD
 #             set an unset seam reads as empty. MERGE_GATE_LABELS_CMD (PR label names, one per line), MERGE_GATE_MAIN_RUNS_CMD (the main run list JSON), MERGE_GATE_MAIN_ISSUES_CMD (open issues JSON: number,title,labels).
@@ -86,6 +86,16 @@ bounded() { # bounded <cmd...>: run with a wall-clock limit (timeout, else perl 
 canon_labels() {
   if [ -n "${MERGE_GATE_LABELS_CMD:-}" ]; then eval "$MERGE_GATE_LABELS_CMD"
   else gh pr view "$pr" --repo "$repo" --json labels --jq '.labels[].name'; fi
+}
+pr_files() { # every changed path of the PR, both names of a rename. `gh pr view --json files` stops at 100 (store #1687: 100 of 162).
+  local total rows n
+  total="$(jq -r '.changedFiles // empty' <<<"$json" 2>/dev/null)"
+  rows="$(gh api --paginate "repos/$repo/pulls/$pr/files?per_page=100" --jq '.[] | [.filename, (.previous_filename // "")] | @tsv')" || return 1
+  n="$(grep -c . <<<"$rows")"
+  if [ "$n" != "$total" ] || [ "$n" -ge 3000 ]; then
+    echo "refuse:the file list of this PR may be short ($n read, changedFiles=${total:-unknown}; GitHub lists at most 3000), so money/auth paths cannot be ruled out (canon D05-002)"; return 1
+  fi
+  tr '\t' '\n' <<<"$rows" | sed '/^$/d'
 }
 canon_run() { # canon_run <seam var> <gh command...>: the seam if set, empty in test mode, else the real command
   local sv="$1"; shift
@@ -160,12 +170,12 @@ canon_verdict() {
   fi
   # D05-002 Ahmad-final on money/auth paths and destructive migrations
   local files cand excl mig sens diff comments logins
-  files="$(canon_run MERGE_GATE_FILES_CMD gh pr view "$pr" --repo "$repo" --json files --jq '.files[].path' 2>/dev/null)" || { echo "wait:could not read the PR files"; return 0; }
+  files="$(canon_run MERGE_GATE_FILES_CMD pr_files 2>/dev/null)" || { case "$files" in refuse:*) echo "$files" ;; *) echo "wait:could not read the PR files" ;; esac; return 0; }
   excl='^((apps|packages|services|libs?)/[^/]+/)?(tests?|__tests__|__fixtures__|fixtures|docs?)/|[.](md|mdx|txt)$|[.](test|spec)[.][A-Za-z]+$|[.](svg|png|webp|jpe?g|gif|ico|avif|woff2?|ttf|otf)$'
   files="$(grep -Eiv "$excl" <<<"$files")"
   # static assets: under a public/ dir only static extensions are excluded (allowlist; anything else there stays sensitive), and nothing under migrations/ drizzle/ db/ supabase/ is ever excluded
   files="$(printf '%s\n%s\n' "$(grep -Eiv '(^|/)public/' <<<"$files" || true)" "$(grep -Ei '(^|/)public/' <<<"$files" | grep -Eiv '(^|/)(migrations?|drizzle|db|supabase)/' | grep -Eiv '[.](svg|png|webp|jpe?g|gif|ico|avif|woff2?|ttf|otf|eot|html?|txt|map|webmanifest|xml|pdf|mp4|webm|mp3|json)$' || true; grep -Ei '(^|/)public/' <<<"$files" | grep -Ei '(^|/)(migrations?|drizzle|db|supabase)/' || true)")"
-  cand="$(grep -Eis "${MERGE_GATE_SENSITIVE_RE:-(^|/)(auth|payments?|billing|refunds?|payouts?|checkout|ledger|paymob|kashier|fawry|instapay)([/.-]|$)|(^|/)(login|mfa|oauth|password|rbac)[^/]*[.](ts|tsx|js|mjs)$}" <<<"$files")"
+  cand="$(grep -Eis "${MERGE_GATE_SENSITIVE_RE:-(^|/)(auth|payments?|billing|refunds?|payouts?|checkout|ledger|paymob|kashier|fawry|instapay)([/.-]|$)|(^|/)(login|mfa|oauth|password|rbac)[^/]*[.](ts|tsx|js|mjs)$|(^|/)apps/accounts/(src|migrations|scripts)/|(^|/)apps/accounts/wrangler[.]jsonc$}" <<<"$files")"
   mig="$(grep -Eis '(^|/)(migrations?|drizzle)/|[.]sql$' <<<"$files")"
   sens="$cand"
   if [ -n "$mig" ]; then
@@ -205,15 +215,34 @@ canon_verdict() {
   # D05-002 reviewer session is never the author session (fail closed)
   # gh status is checked on the capture itself (a pipe to sed would hide a failing gh and read as "no session" = pass): fail closed.
   local araw rraw author reviewer
-  araw="$(canon_run MERGE_GATE_AUTHOR_SESSION_CMD gh pr view "$pr" --repo "$repo" --json commits --jq '.commits[-1].messageBody' 2>/dev/null)" \
+  araw="$(canon_run MERGE_GATE_AUTHOR_SESSION_CMD gh api "repos/$repo/commits/${sha:-$want}" --jq .commit.message 2>/dev/null)" \
     || { echo "wait:could not read the head commit (author session check fails closed)"; return 0; }
-  rraw="$(canon_run MERGE_GATE_REVIEW_SESSION_CMD gh api "repos/$repo/commits/${sha:-$want}/statuses" --jq '[.[] | select(.context == "controller/review")][0].description // ""' 2>/dev/null)" \
+  rraw="$(canon_run MERGE_GATE_REVIEW_SESSION_CMD gh api --paginate "repos/$repo/commits/${sha:-$want}/statuses?per_page=100" 2>/dev/null)" \
     || { echo "wait:could not read the review artifact (reviewer separation check fails closed)"; return 0; }
-  if [ -n "$rraw" ] && ! grep -q 'session=[^ ]' <<<"$rraw"; then
-    echo "refuse:the controller/review status on the head sha has no session=<id>, so reviewer != author cannot be checked (fails closed, canon D05-002)"; return 0
+  # WHO posted it decides: only `review.trusted` from the owner's global rules file counts, never a bot (the builder can post statuses). Other
+  # accounts' statuses are ignored, so a newer one neither approves nor hides a trusted failure. No readable policy value = no approval.
+  local trusted
+  trusted="$(sed -n 's/^review\.trusted=\([^#]*\).*/\1/p' "$HOME/.claude/CLAUDE.md" 2>/dev/null | head -1 | tr -d '[:space:]')"
+  [ -n "$trusted" ] || { echo "refuse:no review.trusted value in the global rules file, so no review can count (fails closed, canon D05-002)"; return 0; }
+  if [ -n "$rraw" ]; then
+    # -s: --paginate prints one list per page; the account filter runs over ALL pages before the newest is taken
+    rraw="$(jq -rs --arg l "$trusted" 'if all(.[]; type == "array") | not then error("not a list") else
+        [(add // [])[] | select(.context == "controller/review")
+             | select((.creator.login // "") as $u | $u != "" and ($u | endswith("[bot]") | not) and (($l | split(",") | index($u)) != null))]
+        | .[0] // empty | "state=\(.state) \(.description // "")" end' <<<"$rraw" 2>/dev/null)" \
+      || { echo "wait:could not parse the review statuses (fails closed)"; return 0; }
   fi
-  if [ -z "$rraw" ] && [ -n "$sens" ]; then
-    echo "wait:no controller/review status on the head sha for a sensitive-path PR ($sens): a review with session=<id> is required (canon D05-002)"; return 0
+  # EVERY PR needs a posted approval of THIS head: a BLOCK that was only printed leaves no artifact, so "no artifact" can never pass.
+  if [ -z "$rraw" ]; then
+    echo "wait:no controller/review status on the head sha: every PR needs a review with session=<id> posted on THIS head (canon D05-002)${sens:+; sensitive paths: $sens}"; return 0
+  fi
+  case "$rraw" in
+    "state=success "*) ;;
+    "state=pending "*) echo "wait:the review of this head is still pending (canon D05-002)"; return 0 ;;
+    *) echo "refuse:the latest controller/review status on the head sha is not an approval (${rraw%% *}) (canon D05-002)"; return 0 ;;
+  esac
+  if ! grep -q 'session=[^ ]' <<<"$rraw"; then
+    echo "refuse:the controller/review status on the head sha has no session=<id>, so reviewer != author cannot be checked (fails closed, canon D05-002)"; return 0
   fi
   author="$(sed -n 's/^Claude-Session:[[:space:]]*//p' <<<"$araw" | tail -1 | sed 's#.*/##; s/[[:space:]]*$//')"
   reviewer="$(sed -n 's/.*session=\([^ ]*\).*/\1/p' <<<"$rraw" | head -1 | sed 's#.*/##')"
@@ -229,7 +258,7 @@ canon_verdict() {
 
 view() {
   if [ -n "${MERGE_GATE_VIEW_CMD:-}" ]; then eval "$MERGE_GATE_VIEW_CMD"
-  else gh pr view "$pr" --repo "$repo" --json state,headRefOid,mergeable,statusCheckRollup; fi
+  else gh pr view "$pr" --repo "$repo" --json state,headRefOid,mergeable,statusCheckRollup,changedFiles,isDraft; fi
 }
 
 # one verdict word per poll: ok | wait:<why> | refuse:<why>
@@ -245,6 +274,7 @@ evaluate() {
     . as $p
     | ([($p.statusCheckRollup // [])[]] | to_entries | map(.value + {__i: .key}) | group_by(nm) | map(sort_by([ts, .__i]) | last) | sort_by(.__i)) as $c
     | if ($p.headRefOid | startswith($want) | not) then "refuse:head moved to \($p.headRefOid[0:9]) (expected \($want))"
+      elif ($p.isDraft == true) then "refuse:PR is a draft: mark it ready first (gh pr ready)"
       elif [$c[] | select(st == "COMPLETED" and (cc | IN("SUCCESS","SKIPPED","NEUTRAL") | not)) | nm] | length > 0
         then "refuse:failing check(s): \([$c[] | select(st == "COMPLETED" and (cc | IN("SUCCESS","SKIPPED","NEUTRAL") | not)) | nm] | join(", "))"
       elif ($c | length) == 0 then "wait:no checks have reported yet"
@@ -272,6 +302,23 @@ merge_pr() { # merge_pr <method>
   done
   echo "merge-gate: PR $pr was NOT confirmed in the merge queue (last: ${q:-unreadable}); treat as not merged" >&2; return 2
 }
+# G56: a head sometimes gets no CI run at all and the gate would wait forever. After MERGE_GATE_NOCI_MIN minutes (default 10) with no checks,
+# or with a required check that never appeared, close and reopen the PR ONCE so the workflows start. Never in a dry run.
+noci_since=""; retriggered=0
+retrigger_ci() { # retrigger_ci <verdict>
+  case "$1" in "wait:no checks have reported yet"|"wait:required check(s) without an explicit SUCCESS:"*) ;; *) noci_since=""; return 0 ;; esac
+  # "AI review" is a commit status that appears only when the review job gets a runner: with its request job green on this head it is queued, not missing.
+  if [ "$1" = "wait:required check(s) without an explicit SUCCESS: AI review" ] \
+    && jq -e 'any(.statusCheckRollup[]?; .name == "AI review request" and .conclusion == "SUCCESS")' <<<"$json" >/dev/null 2>&1; then noci_since=""; return 0; fi
+  [ "$retriggered" = 0 ] && [ "$dry" = 0 ] && [ -n "$repo" ] || return 0
+  [ -n "$noci_since" ] || noci_since=$SECONDS
+  [ $((SECONDS - noci_since)) -ge $((${MERGE_GATE_NOCI_MIN:-10} * 60)) ] || return 0
+  retriggered=1
+  echo "merge-gate: no CI run for head ${sha:0:9} of PR $pr: closing and reopening it once to start the workflows"
+  gh pr close "$pr" --repo "$repo" || return 0
+  for _ in 1 2 3 4 5; do gh pr reopen "$pr" --repo "$repo" && return 0; sleep "${MERGE_GATE_MQ_SLEEP:-3}"; done
+  echo "merge-gate: PR $pr was CLOSED and could not be reopened; run: gh pr reopen $pr --repo $repo" >&2; exit 2
+}
 deadline=$((SECONDS + ${MERGE_GATE_MAX_WAIT_S:-$((maxmin * 60))})); streak=0; sha=""; ticks=0
 while :; do
   json="$(view 2>/dev/null)" || json=""
@@ -291,7 +338,7 @@ while :; do
           merge_pr squash; exit $?
         fi ;;
     refuse:*) echo "merge-gate: REFUSED PR $pr: ${v#refuse:}" >&2; exit 1 ;;
-    *) streak=0; echo "merge-gate: waiting (${v#wait:})" ;;
+    *) streak=0; echo "merge-gate: waiting (${v#wait:})"; retrigger_ci "$v" ;;
   esac
   # MERGE_GATE_MAX_TICKS bounds the loop by poll COUNT (test seam). $SECONDS is whole seconds, so a 1-2 s wall-clock budget is
   # exceeded whenever a poll straddles a second boundary (CI flake, #23); a poll count does not depend on host load or the clock.

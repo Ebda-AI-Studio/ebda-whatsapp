@@ -39,6 +39,13 @@ export type AiBinding = { run(model: string, inputs: Record<string, unknown>): P
 /** Reasoning models put scratch work in think blocks; a merchant must never see it. */
 export const stripThinking = (s: string): string => s.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
+/**
+ * A tool name comes from the model, so it is untrusted text. Only a plain snake_case identifier is kept; anything else (a secret, a customer's words,
+ * a very long string) becomes the fixed name `invalid_name` everywhere: the tool message, the audit row and the reporter (D09-087).
+ */
+const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/;
+export const safeToolName = (name: string): string => (TOOL_NAME.test(name) ? name : 'invalid_name');
+
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 const parseArgs = (raw: unknown): unknown => {
@@ -83,7 +90,8 @@ export function readChatResult(raw: unknown): LlmResponse {
     if (!isObj(c)) throw new LlmError('bad_response', false);
     const fn = isObj(c.function) ? c.function : c;
     if (typeof fn.name !== 'string' || !fn.name) throw new LlmError('bad_response', false);
-    return { id: typeof c.id === 'string' && c.id ? c.id : `call_${i}`, name: fn.name, arguments: parseArgs(fn.arguments) };
+    const name = safeToolName(fn.name);
+    return { id: typeof c.id === 'string' && c.id ? c.id : `call_${i}`, name, arguments: parseArgs(fn.arguments) };
   });
   const text = typeof content === 'string' ? stripThinking(content) : '';
   const u = isObj(raw.usage) ? raw.usage : {};
