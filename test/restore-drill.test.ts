@@ -12,7 +12,7 @@ const KEY = 'drill-test-hmac-key-0123456789-abcdef';
 const BEFORE = Date.parse('2026-12-01T12:00:00Z');
 const made: string[] = [];
 afterEach(() => {
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of made.splice(0)) rmSync(d, { recursive: true });
 });
 
 const contacts = [

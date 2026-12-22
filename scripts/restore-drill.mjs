@@ -32,7 +32,7 @@ process.on('exit', () => {
   try {
     if (worker) process.kill(-worker.pid, 'SIGKILL'); // only the process group this script started
   } catch {}
-  if (work) rmSync(work, { recursive: true, force: true });
+  if (work && existsSync(work)) rmSync(work, { recursive: true });
 });
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(signal, () => process.exit(code));
 work = mkdtempSync(join(tmpdir(), 'ebda-wa-drill-'));
