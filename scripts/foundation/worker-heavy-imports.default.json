@@ -1,0 +1,18 @@
+{
+  "$comment": "The heavy list of docs/standard/worker-startup-and-request-cost.md (LAZY-LOAD-COST-STANDARD-1221). A module here is loaded on demand with a dynamic import() inside the route or job that needs it, never statically from a Worker entry. A product adds its own heavy modules and exemptions in worker-heavy-imports.config.json.",
+  "heavy": [
+    { "module": "pdf-lib", "why": "PDF building: large, used by a few routes" },
+    { "module": "pdfkit", "why": "PDF building: large, used by a few routes" },
+    { "module": "jspdf", "why": "PDF building: large, used by a few routes" },
+    { "module": "exceljs", "why": "spreadsheet export: large, used by a few routes" },
+    { "module": "xlsx", "why": "spreadsheet parsing: large, used by a few routes" },
+    { "module": "jszip", "why": "zip building: used by exports only" },
+    { "module": "archiver", "why": "zip building: used by exports only" },
+    { "module": "googleapis", "why": "the whole Google client: huge" },
+    { "module": "firebase-admin", "why": "the whole Firebase admin client: huge" },
+    { "module": "moment-timezone", "why": "timezone data tables: use Intl instead" },
+    { "module": "puppeteer", "why": "browser automation: never in a Worker request path" },
+    { "module": "playwright", "why": "browser automation: never in a Worker request path" },
+    { "module": "three", "why": "3D engine: client code, not Worker code" }
+  ]
+}

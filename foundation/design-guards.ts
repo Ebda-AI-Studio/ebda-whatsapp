@@ -338,7 +338,8 @@ const MERCHANT_MARK = 'merchant-flow';
 
 /** Interactive CSS selector: button/a/input/select/summary as a whole word, role=button-ish, or a class/id containing btn/button. */
 function interactiveSelector(sel: string): boolean {
-  const s = sel.toLowerCase();
+  // the block's "selector" starts after the previous brace, so it carries the comment above the rule: "a wide table" is not an <a>
+  const s = sel.replace(/\/\*[\s\S]*?\*\//g, ' ').toLowerCase();
   if (/\[role\s*=\s*["']?(?:button|link|tab|menuitem|switch|checkbox|radio)/.test(s)) return true;
   for (const part of s.split(/[\s,>+~]+/)) {
     const bare = part.split(/[.#:[]/, 1)[0]!;

@@ -29,6 +29,9 @@ export const SENSITIVE_QUERY_PARAMS = [
   'token',
   'restore',
   'watoken',
+  // Editor preview credentials in the storefront page address inside the admin editor iframe (canvas token, layout-draft token).
+  '_builder',
+  '_layoutdraft',
 ] as const;
 
 export const REDACTED_QUERY_VALUE = '[Filtered]';
@@ -162,6 +165,8 @@ const SCRUBBED_HEADERS = new Set([
   'x-hop-timing',
   'x-ebda-client-ip',
   'x-ebda-ssr-auth',
+  // The request header the storefront forwards the canvas token in.
+  'x-builder-preview-token',
 ]);
 function scrubValue(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   if (typeof value === 'string') return redactSensitiveQuery(value);

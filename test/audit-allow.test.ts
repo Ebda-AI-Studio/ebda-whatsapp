@@ -77,15 +77,11 @@ describe('loadAllow', () => {
 
 describe('the repo files', () => {
   const root = path.resolve(__dirname, '..');
-  it('audit-allow.json is valid today and carries the picomatch entry with the 2026-12-17 expiry', () => {
-    const entries = JSON.parse(readFileSync(path.join(root, '.github/audit-allow.json'), 'utf8'));
-    const e = entries.find((x: { id: string }) => x.id === 'GHSA-fc5q-39xc-vjpf');
-    expect(e.package).toBe('picomatch');
-    expect(e.expires).toBe('2026-12-17');
-    expect(e.reason).toContain('Drop when picomatch ships a fix');
-    // the real gate decision on the real file: from the day this landed, nothing invalid; it EXPIRES for real after 2026-12-17
-    expect(evaluateAllow(entries, NOW)).toMatchObject({ expired: [], invalid: [] });
-    expect(evaluateAllow(entries, new Date('2026-12-18T00:00:00Z')).expired).toHaveLength(1);
+  it('audit-allow.json waives nothing: a new waiver must change this test too', () => {
+    const file = path.join(root, '.github/audit-allow.json');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual([]);
+    const r = loadAllow(file);
+    expect([r.allow.size, r.expired, r.invalid]).toEqual([0, [], []]);
   });
   it('the gate reads the file and fails on expired/invalid; production is blocking, --all is a continue-on-error report', () => {
     const gate = readFileSync(path.join(root, '.github/scripts/audit-gate.mjs'), 'utf8');

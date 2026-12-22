@@ -118,11 +118,15 @@ export function parseAmountMinor(raw: unknown): number | null {
   return minor;
 }
 
-const cairoParts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+// LAZY-LOAD-COST-STANDARD-1221: built on first use, never at import. A time-zone Intl.DateTimeFormat loads the ICU zone data (~20 ms
+// measured in a Worker's startup CPU profile) and whoever builds the first one pays it, so a module must not build one in its global scope.
+let cairoParts: Intl.DateTimeFormat | undefined;
+const cairoFormat = (): Intl.DateTimeFormat =>
+  (cairoParts ??= new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 /** Cairo wall-clock reading of an instant, as the same fields read as if they were UTC */
 function cairoWallAsUtc(t: number): number {
   const p: Record<string, number> = {};
-  for (const x of cairoParts.formatToParts(new Date(t))) if (x.type !== 'literal') p[x.type] = Number(x.value);
+  for (const x of cairoFormat().formatToParts(new Date(t))) if (x.type !== 'literal') p[x.type] = Number(x.value);
   return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
 }
 

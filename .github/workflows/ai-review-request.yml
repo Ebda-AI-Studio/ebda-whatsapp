@@ -1,0 +1,20 @@
+name: AI review request
+
+# Ruling PR-TARGET-1: the unprivileged half of the AI review. It only says "this pull request changed"; GitHub then starts ai-review.yml from
+# the default branch (`workflow_run`), which looks everything up itself. No secret, no token, no checkout, no artifact: a PR that edits this
+# file can at most stop its own review from starting, and then it has no `AI review` status.
+# `edited` covers a PR whose base changes to main (a stacked PR); a head that already has a verdict is not reviewed again.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, edited]
+
+permissions: {}
+
+jobs:
+  request:
+    name: AI review request
+    # fork-guard-exempt: forks must be announced too (ai-review.yml holds them for a maintainer); nothing from the PR is read or run
+    runs-on: ${{ fromJSON(vars.EBDA_LIGHT_RUNS_ON || vars.EBDA_RUNS_ON || '["ubuntu-24.04"]') }}
+    timeout-minutes: 2
+    steps:
+      - run: echo "review requested; the result arrives as the commit status 'AI review'"
