@@ -4,10 +4,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { BARE_AR, BARE_EN } from '../foundation/brand';
-import { findMatches } from './helpers/grep';
+import { findMatches, withoutChecksums } from './helpers/grep';
 
 it('repo carries no legacy brand strings', () => {
   expect(findMatches(/force|fwb|\bwbs\b|forcemediakw/i)).toEqual([]);
+});
+
+it('a lockfile checksum is not a brand string, a package name still is', () => {
+  expect(withoutChecksums('      "integrity": "sha512-kdjVQjTddfWB4dGi==",')).not.toMatch(/fwb/i);
+  expect(withoutChecksums('    "node_modules/fwb-kit": {')).toMatch(/fwb/i);
 });
 
 it('money code never uses INSERT OR IGNORE (it also swallows CHECK violations: a row with a bad state would vanish); use ON CONFLICT DO NOTHING', () => {

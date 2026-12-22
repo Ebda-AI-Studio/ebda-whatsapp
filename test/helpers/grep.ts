@@ -18,6 +18,10 @@ function walk(dir: string, out: string[]): void {
   }
 }
 
+// A lockfile checksum is random base64: it can spell a banned word by chance (rolldown's 1.5.1 musl binary does). Only the checksum is
+// dropped; a package name or URL on any line is still read.
+export const withoutChecksums = (line: string): string => line.replace(/"integrity": "sha(?:1|256|384|512)-[A-Za-z0-9+/=]+"/g, '');
+
 /** Returns `path:line` for every line under `sub` (repo-relative) that matches `re`. */
 export function findMatches(re: RegExp, sub = '.'): string[] {
   const files: string[] = [];
@@ -27,7 +31,7 @@ export function findMatches(re: RegExp, sub = '.'): string[] {
     const rel = relative(ROOT, f);
     if (ALLOW.some((a) => a.test(rel))) continue;
     readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-      if (re.test(line)) hits.push(`${rel}:${i + 1}`);
+      if (re.test(withoutChecksums(line))) hits.push(`${rel}:${i + 1}`);
     });
   }
   return hits;
