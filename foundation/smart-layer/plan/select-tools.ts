@@ -26,6 +26,11 @@ const STOP = new Set(['ازاي', 'عايز', 'عايزه', 'اعمل', 'اضي�
 
 const tokens = (s: string): string[] => indexTokens(francoToArabic(s)).split(' ').map((t) => t.replace(/^(?:وال|بال|لل|ال)/, '')).filter((t) => t.length >= 2 && !STOP.has(t) && !/^\d+$/.test(t));
 const matches = (q: string, d: string): boolean => q === d || (q.length >= 3 && d.length >= 3 && (d.startsWith(q) || q.startsWith(d)));
+// Action words that name no object: they never make a head noun (see selectTools).
+const ACTION_WORDS = new Set(tokens('raise increase decrease reduce make set change add update remove show give get زود زيد نقص خلي غير ارفع قلل ضيف'));
+// The action words that may also DROP a tool: a quantity verb («raise», «زوّد») and «show». The general ones (change, add, set, give, get, ضيف, غير) are how most requests are worded, and dropping on them took the
+// right tool out of real questions ("How do I change the app language?").
+const DROPPING_WORDS = new Set(tokens('raise increase decrease reduce show زود زيد نقص ارفع قلل'));
 
 export function selectTools(q: string, tools: ToolSpec[], reg: RegistryView, o: SelectOpts): ToolSpec[] {
   if (o.mode === 'off') return [];
@@ -49,10 +54,25 @@ export function selectTools(q: string, tools: ToolSpec[], reg: RegistryView, o: 
     for (const w of qt) for (const d of doc) if (matches(w, d)) { score++; break; }
     for (const w of ctxTokens) for (const d of doc) if (matches(w, d)) { score += CONTEXT_WEIGHT; break; }
     score += (o.vectorScores?.get(t.name) ?? 0) * 3;
-    return { t, score };
+    // How many words of the question sit in the screen's TITLE: of two equal scores the one named for the asked action ranks first (it was the alphabet: «Backorders» beat «Cancel an order»).
+    const title = new Set(tokens(`${cap.title.ar} ${cap.title.en}`));
+    let inTitle = 0;
+    for (const w of qt) for (const d of title) if (matches(w, d)) { inTitle++; break; }
+    return { t, score, inTitle, doc, title };
   });
+  // A noun beats a verb: when the question has a dropping word (raise, زوّد, show) and some screen title carries one of its other words (price), a tool reached through that word with no noun in its title is not offered:
+  // «raise the product price» goes to the price tool, not the stock tool. «زوّد المخزون» keeps the stock tool, its title carries the noun. A screen whose own example says the verb about the noun stays
+  // («زود الاسعار 10%» is the bulk edit, whose title says products).
+  const nouns = qt.filter((w) => !ACTION_WORDS.has(w));
+  const verbs = qt.filter((w) => DROPPING_WORDS.has(w));
+  const has = (words: Set<string> | string[], w: string): boolean => [...words].some((d) => matches(w, d));
+  const nounInTitle = (s: { title: Set<string> }): boolean => nouns.some((w) => has(s.title, w));
+  const saysBoth = (t: ToolSpec): boolean => reg.caps.get(t.capabilityId)!.examples.some((e) => { const words = tokens(e); return verbs.some((v) => has(words, v)) && nouns.every((n) => has(words, n)); });
+  const verbOnly = (s: { t: ToolSpec; doc: Set<string>; title: Set<string> }): boolean => !nounInTitle(s) && verbs.some((w) => has(s.doc, w)) && !saysBoth(s.t);
+  const someNounTitle = verbs.length > 0 && scored.some((s) => !always.has(s.t.name) && nounInTitle(s));
+  const hasHead = (s: { t: ToolSpec; doc: Set<string>; title: Set<string> }): boolean => !someNounTitle || !verbOnly(s);
   const pinned = scored.filter((s) => always.has(s.t.name));
-  const rest = scored.filter((s) => !always.has(s.t.name) && s.score > 0).sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name));
+  const rest = scored.filter((s) => !always.has(s.t.name) && s.score > 0 && hasHead(s)).sort((a, b) => b.score - a.score || b.inTitle - a.inTitle || a.t.name.localeCompare(b.t.name));
   // Paired tools (a find tool and the change tools it serves) travel as one group, in either direction; a group that does not fit whole is cut down to the tool that matched, while a slot is free, so the cap holds.
   const byName = new Map(scored.filter((s) => !always.has(s.t.name)).map((s) => [s.t.name, s.t]));
   const partnersOf = (t: ToolSpec): ToolSpec[] => {
