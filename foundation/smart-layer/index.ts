@@ -6,7 +6,7 @@ export * from './types';
 export * from './models';
 export * from './provider';
 export { toRegistryView } from './registry-view';
-export { runTurn, stripDoneClaims, MSG, NOT_COVERED_REPLY, type TurnDeps, type TurnInput } from './loop';
+export { runTurn, stripDoneClaims, MSG, NOT_COVERED_REPLY, type TurnDeps, type TurnInput, type ToolEvent } from './loop';
 export { BUDGET, BudgetExceeded, TurnBudget, checkRate } from './plan/budget';
 export { selectTools, MAX_TOOLS } from './plan/select-tools';
 export { detectSecrets, type SecretKind } from './rails/secrets';
