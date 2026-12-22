@@ -641,6 +641,15 @@ async function placeOrder(t: Turn, where: { addressId: string } | { address: { a
       t.out.push({ kind: 'text', text: t.copy.t.outOfStock(names.length ? names : [...gone], t.session.locale) });
       return cartSummary(t);
     }
+    // The bridge cannot carry a shopper's own text, so asking to try again would never work: say where the product can be ordered.
+    if (res.code === 'PERSONALISATION_REQUIRED') {
+      // The Store's message is for people and can be reworded at any time, so it is never read. One line needs no id.
+      const named = d.cart.length === 1 ? d.cart : d.cart.filter((l) => res.needsText?.includes(l.variantId));
+      d.cart = d.cart.filter((l) => !named.includes(l));
+      d.orderKey = null;
+      say(t, t.copy.t.needsOwnText(named.map((l) => l.title), t.session.locale));
+      return cartSummary(t);
+    }
     // The same key with different lines: this attempt can never succeed, so the next one starts a fresh order key.
     if (res.code === 'IDEMPOTENCY_CONFLICT') d.orderKey = null;
     if (res.reason === 'payment_method_disabled') {

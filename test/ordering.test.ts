@@ -1,7 +1,9 @@
 import { SELF, env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
 import { holdPoint } from './helpers/hold';
+import { bridgeResultSchema } from '../src/core/store-bridge';
 import { configureStoreLink } from '../src/core/store-link';
+import { z } from 'zod';
 import { EBDA_ORDERING_COPY } from '../src/addons/ebda/store-copy';
 import { FakeStore } from './helpers/fake-store';
 import { stubGraph, type GraphReply } from './helpers/graph';
@@ -125,6 +127,40 @@ describe('browsing', () => {
 });
 
 describe('cart and checkout paths', () => {
+  it('needsText gets through the check of the Store’s answer', () => {
+    const answer = { ok: false, reason: 'invalid', code: 'PERSONALISATION_REQUIRED', needsText: ['v2'] };
+    expect(bridgeResultSchema(z.string()).parse(answer)).toEqual(answer);
+  });
+
+  // The Store's message is for people and can be reworded at any time: only the code and `needsText` (variant ids) are read.
+  it.each([
+    ['the only line is the one, without needsText', 83, false, undefined, ['v2'], []],
+    ['the lines in needsText are taken out', 84, true, ['v2'], ['v2'], ['v3']],
+    ['with two lines and no needsText nothing is named', 85, true, undefined, [], ['v2', 'v3']],
+  ])('PERSONALISATION_REQUIRED: %s, and never says to try again', async (_what, n, two, needsText, out_, left) => {
+    const { ws, pn } = await setup(n);
+    const g = stubGraph();
+    await toCheckout(ws, pn, g);
+    if (two) {
+      await say(ws, pn, tapList('v:v3'), g);
+      await say(ws, pn, tapBtn('q:1'), g);
+      await say(ws, pn, tapBtn('cart:checkout'), g);
+    }
+    await say(ws, pn, tapBtn('pay:cod'), g);
+    const cart = JSON.parse((await sessionOf(ws)).data).cart as { variantId: string; title: string }[];
+    const spy = vi.spyOn(link.fake, 'createOrderFromChat').mockResolvedValue({ ok: false, reason: 'invalid', code: 'PERSONALISATION_REQUIRED', needsText, message: 'any words at all' });
+    const out = await say(ws, pn, text('المعادي، شارع 9 عمارة 4'), g);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    const said = out[0]!.body.text.body as string;
+    expect(said).toContain('التخصيص بتاعك');
+    expect(said).not.toContain('جرّب تاني');
+    for (const l of cart) expect(said.includes(l.title), l.variantId).toBe((out_ as string[]).includes(l.variantId));
+    const data = JSON.parse((await sessionOf(ws)).data);
+    expect(data.orderKey).toBeNull();
+    expect((data.cart as { variantId: string }[]).map((l) => l.variantId)).toEqual(left);
+  });
+
   it('an IDEMPOTENCY_CONFLICT refusal resets the order key, so the next attempt is a fresh order with a different key (Store #617)', async () => {
     const { ws, pn } = await setup(98);
     const g = stubGraph();

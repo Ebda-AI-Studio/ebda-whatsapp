@@ -65,6 +65,8 @@ export type OrderingCopy = {
     pinReceived?: (label: string, locale: Locale) => string;
     pinNeedsText?: Localised;
     outOfStock: (names: string[], locale: Locale) => string;
+    /** The Store refused a product that needs the shopper's own text. `names` is empty when it is not known which cart line that is. */
+    needsOwnText: (names: string[], locale: Locale) => string;
     codPlaced: (orderNumber: string, total: string | null, locale: Locale) => string;
     linkPlaced: (orderNumber: string, url: string, locale: Locale) => string;
     instapayPlaced: (orderNumber: string, ipa: string, amount: string, reference: string, locale: Locale) => string;
