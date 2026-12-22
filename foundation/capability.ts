@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hostUrl } from './facts';
 
 export const POLICIES = ['free', 'preview', 'confirm', 'forbidden'] as const;
 export const STATUSES = ['live', 'in-pr', 'planned'] as const;
@@ -75,5 +76,5 @@ export function normalizeApi(s: string): string {
 }
 
 export function helpUrl(slug: string, lang: 'ar' | 'en'): string {
-  return `https://help.ebda.app/${lang === 'en' ? 'en/' : ''}${slug}/`;
+  return `${hostUrl('help')}/${lang === 'en' ? 'en/' : ''}${slug}/`;
 }

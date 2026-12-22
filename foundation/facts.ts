@@ -54,21 +54,28 @@ export const FACTS = {
   yearlyMonthsPaid: 9,
   company: {
     legalNameAr: 'ابدأ ستوديو لتكنولوجيا المعلومات',
-    /** LEGALNAME-ARABIC-1: the legal name is the Arabic one ONLY until the papers give an official English form; the English surfaces print it as is. */
-    legalNameEn: 'ابدأ ستوديو لتكنولوجيا المعلومات',
+    /** COMPANY-REGISTER-1222: the English form printed on the commercial register. A legal name only: brand copy says "Ebda AI Studio". */
+    legalNameEn: 'Ebda Studio',
     /** The legal form exactly as the founding contract spells it (LEGAL-MATCH-CONTRACT-1): a one-person limited liability company. */
     legalFormAr: 'شركة شخص واحد محدودة المسئولية',
     legalFormEn: 'One-Person Limited Liability Company',
     /** The name where a legal identity is stated (terms, notices, invoices, structured data): name + form. Brand copy keeps the short names below. */
     legalFullNameAr: 'ابدأ ستوديو لتكنولوجيا المعلومات شركة شخص واحد محدودة المسئولية',
-    legalFullNameEn: 'ابدأ ستوديو لتكنولوجيا المعلومات, One-Person Limited Liability Company',
-    /** The seat (COMPANY-LEGAL-1215). The commercial register and the tax card are NOT issued yet: no registration number is stated anywhere. */
+    legalFullNameEn: 'Ebda Studio, One-Person Limited Liability Company',
+    /** From the company's register extract. The tax card is NOT issued yet: no tax number is stated anywhere. */
+    registerNumber: '322004',
+    registerOfficeAr: 'مكتب سجل تجاري استثمار القاهرة',
+    registerOfficeEn: 'Cairo Investment commercial register office',
+    registeredOn: '2026-12-22',
+    /** Head office as the register prints it, in Western digits (DIGITS-1). */
+    headOfficeAr: 'القاهرة، مصر الجديدة، الوحدة (U)، الكائنة في 2 شارع الماظة الرئيسي بالتقاطع مع شارع الثورة الرئيسي، الدور الثامن',
+    headOfficeEn: 'Unit (U), 2 Almaza Main Street, at the intersection with El Thawra Main Street, 8th floor, Heliopolis, Cairo, Egypt',
     seatCityAr: 'القاهرة',
     seatCityEn: 'Cairo',
     shortNameAr: 'ابدأ ستوديو للذكاء الاصطناعي',
     shortNameEn: 'Ebda AI Studio',
-    /** Legal founding: the date of the founding contract (2026-12-01). Not the start of the product (LEGAL-MATCH-CONTRACT-1). */
-    foundedOn: '2026-12-01',
+    /** Founding YEAR only, never a full date (COMPANY-INFO-1222): every surface prints it as is. */
+    foundedOn: '2026',
     /** The ONE Organization node every site's JSON-LD points at (decision D4): the company site. */
     organizationId: 'https://ebdaaistudio.com/#organization',
     url: 'https://ebdaaistudio.com',
@@ -93,8 +100,9 @@ export const FACTS = {
       status: 'live',
       nameEn: 'Ebda Chat',
       nameAr: 'ابدأ شات',
-      blurbEn: 'Sell and support your customers on WhatsApp from one place.',
-      blurbAr: 'بيع، ورُدّ على عملائك على واتساب من مكان واحد.',
+      // CHAT-OPENS-SOON-1222: no merchant can connect a number yet. `status` stays live (its page and prices are public); the words say it opens soon.
+      blurbEn: 'One shared inbox for your WhatsApp messages. Opens soon.',
+      blurbAr: 'صندوق واحد لرسايل عملائك على واتساب. هيفتح قريب.',
       host: 'chat',
       announce: true,
     },

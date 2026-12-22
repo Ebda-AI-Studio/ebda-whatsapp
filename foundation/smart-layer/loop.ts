@@ -12,7 +12,7 @@
 import { MAX_STORED_CHARS, buildAudit, maskText } from './audit';
 import { canExecute } from './controls';
 import { issueApproval } from './exec/approval';
-import { cardOf, createPreviewRecord } from './exec/journal';
+import { ToolForbidden, cardOf, createPreviewRecord } from './exec/journal';
 import { validateCall } from './exec/validate';
 import { handoffReason } from './handoff';
 import { groundingVerdict } from './help';
@@ -44,6 +44,7 @@ export const MSG = {
   refusedOff: { ar: 'أنا هنا عشان أساعدك في متجرك بس. اسألني عن المنتجات أو الطلبات أو الإعدادات.', en: 'I am here to help with your store only. Ask me about products, orders or settings.' } as L,
   refusedAbuse: { ar: 'مش هقدر أساعد في الطلب ده. لو عندك سؤال عن متجرك أنا معاك.', en: 'I cannot help with that request. If you have a question about your store I am here.' } as L,
   refusedAdmin: { ar: 'ده خارج صلاحياتي. أقدر أساعدك في متجرك أنت بس.', en: 'That is outside what I can do. I can only help with your own store.' } as L,
+  forbidden: { ar: 'صلاحيتك مش بتسمح بالتغيير ده. اطلب من صاحب المتجر.', en: 'Your role does not allow this change. Ask the store owner.' } as L,
   handoff: { ar: 'هوصّل سؤالك لفريق الدعم وهيردوا عليك على إيميل أو واتساب حسابك.', en: 'I will pass your question to the support team and they will reply on your account email or WhatsApp.' } as L,
   secrets: { ar: 'ماتكتبش كلمات سر أو مفاتيح أو أكواد تحقق هنا، أنا مش بستقبلها. أدخلها من الشاشة الآمنة:', en: 'Please do not type passwords, keys or verification codes here, I never accept them. Enter them on the secure screen:' } as L,
   nothingChanged: { ar: 'لسه مفيش حاجة اتغيرت.', en: 'Nothing has been changed yet.' } as L,
@@ -309,6 +310,7 @@ export async function runTurn(a: SmartLayerAdapter, ctx: TurnCtx, input: TurnInp
   let limited = false;
   let providerFailed = false;
   let failedTools = 0;
+  let forbidden = false;
   let text = '';
   let partial = '';
   const model = offered.some((t) => t.policy !== 'free') ? a.models.plan : a.models.answer;
@@ -355,6 +357,7 @@ export async function runTurn(a: SmartLayerAdapter, ctx: TurnCtx, input: TurnInp
       return JSON.stringify({ status: 'preview_ready', previewId: record.id, needsMerchantConfirmation: record.policy === 'confirm', instruction: 'A preview card is now shown to the merchant. Nothing has been changed. Tell them to review it; do not say it was done.' });
     } catch (err) {
       emit({ kind: 'failed', storeId: ctx.storeId, tool: name, stage: 'preview', code: codeOf(err) });
+      if (err instanceof ToolForbidden) forbidden = true; // a refusal is the answer, not a fault for the model to talk around
       failedTools++;
       return JSON.stringify({ error: 'tool_failed' });
     }
@@ -389,14 +392,17 @@ export async function runTurn(a: SmartLayerAdapter, ctx: TurnCtx, input: TurnInp
           break;
         }
         messages.push({ role: 'tool', toolCallId: tc.id, name: safeToolName(tc.name), content: await execTool(tc) });
+        if (forbidden) break;
       }
-      if (limited) break;
+      if (limited || forbidden) break;
       if (untrustedInContext) offered = select();
       continue;
     }
     text = resp.text ?? '';
     break;
   }
+  // Nothing the model wrote is kept: its text before the call may announce a change that will not happen.
+  if (forbidden) { rails.forbidden = 1; return finalize('refused', [...one(MSG.forbidden, ctx.locale), ...secretNote()], previews); }
   if (providerFailed && !text && !partial) return finalize('limited', one(MSG.providerFail, ctx.locale), previews);
   if (!text) text = partial;
   // The model answered, but with no content at all (a reasoning model out of output budget): its own message and rail, never the provider-failure sentence.
