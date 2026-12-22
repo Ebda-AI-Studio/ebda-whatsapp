@@ -204,7 +204,7 @@ jobs:
           fi
           echo "AI review credential mode: $mode"
           # diff on stdin as data, rules as the prompt; NO tools (--tools "": the reviewer reads, it cannot act). The verdict is
-          # forced through --json-schema (the CLI's own structured-output call), so the model cannot answer in prose or tool markup.
+          # bound to --json-schema (the CLI's own structured-output call), so the model cannot answer in prose or tool markup.
           model=(); [ -n "${AI_REVIEW_MODEL:-}" ] && model=(--model "$AI_REVIEW_MODEL")
           schema="$(cat .github/ai-review/verdict.schema.json)"
           prompt="$(cat .github/ai-review/prompt.md)"
