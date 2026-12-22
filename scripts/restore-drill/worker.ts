@@ -1,5 +1,6 @@
 // The restore drill's local Worker. It runs ONLY under `wrangler dev --local` (scripts/restore-drill.mjs writes its config) and is never deployed.
 // It restores a snapshot with the product's own WorkspaceDO.importSnapshot, exports the restored workspace again and compares row by row.
+import { BACKUP_TABLES } from '../../src/core/backup';
 import { WorkspaceDO } from '../../src/core/workspace-do';
 import type { Env } from '../../src/env';
 
@@ -36,6 +37,9 @@ export default {
       const stub = env.WORKSPACE_DO.get(env.WORKSPACE_DO.idFromName(ws));
       const imported = await stub.importSnapshot(prefix);
       if (!imported.ok) return Response.json({ ok: false, reason: imported.reason });
+      // importSnapshot takes what the manifest lists: a table the manifest leaves out would be lost without a word.
+      const absent = BACKUP_TABLES.filter((t) => !(t in imported.manifest.tables));
+      if (absent.length) return Response.json({ ok: false, reason: `tables absent from the manifest: ${absent.join(', ')}` });
       const restored = await stub.exportSnapshot(CHECK_DATE);
       const differs: string[] = [];
       let rows = 0;

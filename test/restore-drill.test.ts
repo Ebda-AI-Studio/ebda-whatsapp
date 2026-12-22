@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { BACKUP_TABLES } from '../src/core/backup';
 
 const ROOT = join(import.meta.dirname, '..');
 const DATE = '2026-12-20';
@@ -38,9 +39,11 @@ function put(dir: string, key: string, body: string) {
   mkdirSync(dirname(join(dir, 'data', key)), { recursive: true });
   writeFileSync(join(dir, 'data', key), body);
 }
-function snapshot(dir: string, ws: string, tables: Record<string, object[]>, sign = false) {
+function snapshot(dir: string, ws: string, tables: Record<string, object[]>, sign = false, partial = false) {
   const entries: Record<string, { rows: number; sha256: string }> = {};
-  for (const [table, rows] of Object.entries(tables)) {
+  // A real snapshot lists every backed-up table; those not given here are empty.
+  const all = partial ? tables : { ...Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])), ...tables };
+  for (const [table, rows] of Object.entries(all) as [string, object[]][]) {
     const body = rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
     entries[table] = { rows: rows.length, sha256: createHash('sha256').update(body).digest('hex') };
     put(dir, `backups/${ws}/${DATE}/${table}.ndjson`, body);
@@ -74,7 +77,7 @@ function drill(dir: string, env: Record<string, string> = {}, onLine?: (text: st
   child.stdout.on('data', read);
   child.stderr.on('data', read);
   return new Promise<{ code: number | null; out: string; left: string[] }>((done) =>
-    child.on('close', (code) => done({ code, out, left: readdirSync(join(dir, 'tmp')).filter((n) => n.startsWith('ebda-wa-drill-')) })),
+    child.on('close', (code) => done({ code, out, left: readdirSync(join(dir, 'tmp')) })),
   );
 }
 
@@ -106,13 +109,27 @@ describe('restore drill', () => {
     expect(r.left).toEqual([]);
   }, 240_000);
 
-  it('removes everything, key copy included, when it is stopped', async () => {
+  it('fails on a manifest that leaves backed-up tables out', async () => {
     const dir = sandbox();
-    d1(dir, [{ id: 'ws-good' }]);
-    snapshot(dir, 'ws-good', TABLES, true);
+    d1(dir, [{ id: 'ws-short' }]);
+    snapshot(dir, 'ws-short', TABLES, false, true);
+    const r = await drill(dir);
+    expect(r.out).toContain('tables absent from the manifest: notes');
+    expect(r.code).toBe(1);
+    expect(r.left).toEqual([]);
+  }, 240_000);
+
+  it.each([
+    ['during a wrangler step', 'step: loading the D1 export'],
+    ['while the worker starts', 'worker: starting'],
+    ['in the middle of the restores', ' restored '],
+  ])('removes everything, key copy included, when it is stopped %s', async (_when, marker) => {
+    const dir = sandbox();
+    d1(dir, [{ id: 'ws-a' }, { id: 'ws-b' }, { id: 'ws-c' }]);
+    for (const ws of ['ws-a', 'ws-b', 'ws-c']) snapshot(dir, ws, TABLES, true);
     let stopped = false;
     const r = await drill(dir, { BACKUP_HMAC_KEY: KEY }, (text, kill) => {
-      if (!stopped && text.includes('worker: starting')) {
+      if (!stopped && text.includes(marker)) {
         stopped = true;
         kill();
       }

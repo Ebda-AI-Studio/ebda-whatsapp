@@ -38,7 +38,7 @@ With the secret `BACKUP_HMAC_KEY` set (at least 32 characters; `npx wrangler sec
 `scripts/restore-drill.mjs` restores one night's snapshot of every workspace into a local workerd with `importSnapshot`, exports each again and compares row by row. It is read-only on Cloudflare and removes everything it wrote when it ends or is stopped (a `kill -9` is the one thing it cannot catch: then delete `$TMPDIR/ebda-wa-drill-*`).
 - Made-up data (what `test/restore-drill.test.ts` runs in CI): `node scripts/restore-drill.mjs --dir <folder> --date YYYY-MM-DD`.
 - Real data: `BACKUP_HMAC_KEY=... node scripts/restore-drill.mjs --from-r2`. It brings customer data onto the machine, so it needs Ahmad's yes first.
-- It FAILS on a missing or empty snapshot. Two kinds are listed apart and do not fail it: a deleted (offboarded) workspace, and one created after that night's 02:00.
+- It FAILS on a missing or empty snapshot, and on a manifest that leaves a backed-up table out. A workspace with no snapshot at all is counted again on its own line: an empty workspace has none either, and one such workspace fails the run. If a folder could not be removed it prints `NOT REMOVED <path>`: delete it by hand. Two kinds are listed apart and do not fail it: a deleted (offboarded) workspace, and one created after that night's 02:00.
 - Not covered: R2 bodies and media, and the erasure filtering of a real recovery (the drill holds no `ERASURE_HMAC_KEY`).
 - A workspace arms its nightly backup when a message arrives, when one of its scheduled tasks runs, or when the daily pass finds it holds data (so settings-only workspaces get a snapshot from the second night on).
 - The Mac copy (`backup-pull.sh`) holds every backed-up table; the drill itself reads R2.

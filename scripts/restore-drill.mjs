@@ -8,7 +8,7 @@
 //   [--port 8797]
 // Environment (never argv): BACKUP_HMAC_KEY (+ _PREVIOUS), needed when the manifests are signed.
 // Exit 0 = DRILL PASS, 1 = FAIL. Not covered: R2 bodies and media (not in the snapshot), erasure filtering (no ERASURE_HMAC_KEY on this machine).
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -26,24 +26,91 @@ if (!a.dir === !a['from-r2'] || !/^\d{4}-\d{2}-\d{2}$/.test(DATE) || (a.dir && !
 }
 
 // The handlers come FIRST: nothing secret or restored is written before there is something that removes it.
-let worker = null;
 let work = null;
-process.on('exit', () => {
+let stopping = false;
+const groups = new Set(); // the process groups this script started, and no others
+const alive = (pid) => {
   try {
-    if (worker) process.kill(-worker.pid, 'SIGKILL'); // only the process group this script started
+    process.kill(-pid, 0);
+    return true;
+  } catch (e) {
+    return e.code !== 'ESRCH';
+  }
+};
+const killAll = () => {
+  for (const pid of groups) {
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch {}
+  }
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A step that must not go on once the clean-up has started: it would write the folder again. */
+const halted = () => new Promise(() => {});
+
+/** True when the work folder is gone. Says loudly when it is not. */
+function removeWork() {
+  if (!work || !existsSync(work)) return true;
+  try {
+    rmSync(work, { recursive: true, maxRetries: 10, retryDelay: 200 });
   } catch {}
-  if (work && existsSync(work)) rmSync(work, { recursive: true });
+  if (!existsSync(work)) return true;
+  console.error(`NOT REMOVED ${work} : customer data and the key copy may still be in it. Delete it by hand.`);
+  return false;
+}
+
+/** The one way out: stop every child, wait until it is gone (it may still be writing), then remove the folder. */
+async function finish(code) {
+  if (stopping) return;
+  stopping = true;
+  killAll();
+  for (let i = 0; i < 100 && [...groups].some(alive); i++) await sleep(100);
+  process.exit(removeWork() ? code : code || 1);
+}
+// Last resort, for an exit that did not come through finish().
+process.on('exit', () => {
+  if (stopping) return;
+  killAll();
+  if (!removeWork()) process.exitCode = 1;
 });
-for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(signal, () => process.exit(code));
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(signal, () => void finish(code));
 work = mkdtempSync(join(tmpdir(), 'ebda-wa-drill-'));
+mkdirSync(join(work, 'tmp'));
 
 const state = join(work, 'state');
 const config = join(work, 'wrangler.jsonc');
-const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_LOG_PATH: join(work, 'logs'), NO_PROXY: '127.0.0.1,localhost', CI: 'true' };
+// TMPDIR: what wrangler and miniflare put in the temp folder goes inside ours, so it is removed with it.
+const env = { ...process.env, TMPDIR: join(work, 'tmp'), WRANGLER_SEND_METRICS: 'false', WRANGLER_LOG_PATH: join(work, 'logs'), NO_PROXY: '127.0.0.1,localhost', CI: 'true' };
+
+/** A child in its own process group. Never synchronous: the signal handlers must be able to run while it works. */
+function start(cmd, args, cwd) {
+  const child = spawn(cmd, args, { cwd, env, detached: true });
+  if (child.pid) groups.add(child.pid);
+  child.on('close', () => {
+    if (child.pid && !alive(child.pid)) groups.delete(child.pid);
+  });
+  return child;
+}
+
+async function exec(cmd, args, cwd) {
+  if (stopping) await halted();
+  const child = start(cmd, args, cwd);
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
+  child.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
+  const status = await new Promise((done) => {
+    child.on('error', () => done(1));
+    child.on('close', done);
+  });
+  if (stopping) await halted();
+  return { status, stdout, stderr };
+}
 
 /** Never prints the child's output for real data: a failed statement would quote rows. */
-function run(what, cmd, args, cwd = work) {
-  const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+async function run(what, cmd, args, cwd = work) {
+  console.log(`step: ${what}`);
+  const r = await exec(cmd, args, cwd);
   if (r.status !== 0) throw new Error(`${what} failed${a.dir ? `: ${(r.stderr || r.stdout).slice(-600)}` : ''}`);
   return r.stdout;
 }
@@ -72,19 +139,20 @@ function writeConfig() {
   writeFileSync(join(work, '.dev.vars'), keys.map((k) => `${k}=${process.env[k]}\n`).join(''), { mode: 0o600 });
 }
 
-function fetchD1() {
+async function fetchD1() {
   const file = join(work, 'd1.sql');
   if (a.dir) copyFileSync(join(a.dir, 'd1.sql'), file);
-  else run('D1 export', WRANGLER, ['d1', 'export', 'ebda-wa-platform', '--remote', '--output', file], ROOT);
+  else await run('D1 export', WRANGLER, ['d1', 'export', 'ebda-wa-platform', '--remote', '--output', file], ROOT);
   return file;
 }
 
 /** The snapshot object as a local file, or null when there is none. */
-function fetchObject(key) {
+async function fetchObject(key) {
   if (a.dir) return existsSync(join(a.dir, key)) ? join(a.dir, key) : null;
+  if (stopping) await halted();
   const file = join(work, 'objects', key);
   mkdirSync(dirname(file), { recursive: true });
-  const r = spawnSync(WRANGLER, ['r2', 'object', 'get', `ebda-wa-backups/${key}`, '--remote', '--file', file], { cwd: ROOT, env, encoding: 'utf8' });
+  const r = await exec(WRANGLER, ['r2', 'object', 'get', `ebda-wa-backups/${key}`, '--remote', '--file', file], ROOT);
   if (r.status === 0) return file;
   // Only "it is not there" may count as missing; a network or login failure must stop the drill.
   if (/does not exist|not found|NoSuchKey/i.test(`${r.stderr}${r.stdout}`)) return null;
@@ -101,7 +169,8 @@ async function call(method, path, body) {
 async function boot() {
   let output = '';
   let exited = false;
-  worker = spawn(WRANGLER, ['dev', '--local', '--ip', '127.0.0.1', '--port', a.port, '--inspector-port', '0', '--persist-to', state, '--config', config], { cwd: work, env, detached: true });
+  if (stopping) await halted();
+  const worker = start(WRANGLER, ['dev', '--local', '--ip', '127.0.0.1', '--port', a.port, '--inspector-port', '0', '--persist-to', state, '--config', config], work);
   worker.stdout.on('data', (d) => (output += d));
   worker.stderr.on('data', (d) => (output += d));
   worker.on('exit', () => (exited = true));
@@ -118,7 +187,7 @@ async function boot() {
 /** One workspace → { status: 'restored' | 'deleted' | 'not-yet-dumped' | 'FAILED', note } */
 async function drillOne(ws) {
   const prefix = `backups/${ws.id}/${DATE}/`;
-  const manifestFile = fetchObject(`${prefix}manifest.json`);
+  const manifestFile = await fetchObject(`${prefix}manifest.json`);
   if (!manifestFile) {
     if (ws.offboarding === 'done') return { status: 'deleted', note: 'offboarded, no snapshot' };
     if (cairo(ws.created_at) >= `${DATE} 02:00`) return { status: 'not-yet-dumped', note: 'created after that night' };
@@ -129,7 +198,7 @@ async function drillOne(ws) {
   const files = [['manifest.json', manifestFile]];
   for (const [table] of tables) {
     if (!/^[a-z_]+$/.test(table)) return { status: 'FAILED', note: 'unsafe table name in the manifest' };
-    const file = fetchObject(`${prefix}${table}.ndjson`);
+    const file = await fetchObject(`${prefix}${table}.ndjson`);
     if (!file) return { status: 'FAILED', note: `missing file: ${table}` };
     files.push([`${table}.ndjson`, file]);
   }
@@ -139,17 +208,19 @@ async function drillOne(ws) {
 }
 
 async function main() {
-  run('assistant assets', process.execPath, ['scripts/build-help-corpus.mjs'], ROOT);
+  await run('assistant assets', process.execPath, ['scripts/build-help-corpus.mjs'], ROOT);
   writeConfig();
-  local('local D1 schema', 'd1', 'migrations', 'apply', 'DB');
-  local('loading the D1 export', 'd1', 'execute', 'EXPORT', '--file', fetchD1());
-  const sql = 'SELECT w.id, w.created_at, o.state AS offboarding FROM workspaces w LEFT JOIN offboarding o ON o.workspace_id = w.id ORDER BY w.id';
-  const workspaces = JSON.parse(local('reading the workspace list', 'd1', 'execute', 'EXPORT', '--json', '--command', sql))[0].results;
+  await local('local D1 schema', 'd1', 'migrations', 'apply', 'DB');
+  await local('loading the D1 export', 'd1', 'execute', 'EXPORT', '--file', await fetchD1());
+  const sql ='SELECT w.id, w.created_at, o.state AS offboarding FROM workspaces w LEFT JOIN offboarding o ON o.workspace_id = w.id ORDER BY w.id';
+  const workspaces = JSON.parse(await local('reading the workspace list', 'd1', 'execute', 'EXPORT', '--json', '--command', sql))[0].results;
   if (!workspaces.length) throw new Error('the D1 export lists no workspace: nothing to prove');
   if (workspaces.some((w) => !/^[A-Za-z0-9_-]+$/.test(w.id))) throw new Error('unsafe workspace id in the D1 export');
   await boot();
   const count = { restored: 0, deleted: 0, 'not-yet-dumped': 0, FAILED: 0 };
+  let noSnapshot = 0;
   for (const ws of workspaces) {
+    if (stopping) await halted();
     let out;
     try {
       out = await drillOne(ws);
@@ -157,18 +228,18 @@ async function main() {
       out = { status: 'FAILED', note: e.message };
     }
     count[out.status]++;
+    if (out.note === 'NO SNAPSHOT') noSnapshot++;
     console.log(`…${ws.id.slice(-6)}  ${out.status}  ${out.note}`);
   }
   const pass = count.FAILED === 0 && count.restored > 0 && count.restored + count.deleted + count['not-yet-dumped'] === workspaces.length;
   console.log(`day ${DATE}: ${workspaces.length} workspaces in the D1 export; ${count.restored} restored and equal, ${count.deleted} deleted, ${count['not-yet-dumped']} not yet dumped, ${count.FAILED} failed`);
+  // Told apart: the drill cannot see whether such a workspace holds nothing (never backed up) or lost its backup.
+  if (noSnapshot) console.log(`of the failed, ${noSnapshot} have no snapshot at all (an empty workspace has none either)`);
   console.log(pass ? 'DRILL PASS' : 'DRILL FAIL');
   return pass ? 0 : 1;
 }
 
-main().then(
-  (code) => process.exit(code),
-  (e) => {
-    console.error(`DRILL FAIL: ${e.message}`);
-    process.exit(1);
-  },
-);
+main().then(finish, (e) => {
+  console.error(`DRILL FAIL: ${e.message}`);
+  return finish(1);
+});
