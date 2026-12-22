@@ -80,6 +80,16 @@ export const EBDA_ORDERING_COPY: OrderingCopy = {
     askAddress: L('ابعتلي عنوان التوصيل: المنطقة الأول، وبعدين الشارع والعمارة. مثلاً: المعادي، شارع 9 عمارة 4.', 'Send your delivery address: the area first, then the street and building. For example: Maadi, Street 9 building 4.'),
     pinReceived: (label, locale) => (locale === 'ar' ? `وصلتني اللوكيشن 📍 هوصّل على: ${label}` : `Got your location 📍 delivering to: ${label}`),
     pinNeedsText: L('وصلتني اللوكيشن 📍 اكتبلي كمان سطر فيه المنطقة والشارع والعمارة علشان المندوب يوصلك صح.', 'Got your location 📍 please also write one line with the area, street and building so the courier finds you.'),
+    needsOwnText: (names, locale) => {
+      if (locale === 'ar') {
+        if (names.length === 1) return `«${names[0]}» محتاج تكتب له التخصيص بتاعك، وده مش متاح هنا في الشات. شيلته من السلة. اطلبه من صفحته في المتجر.`;
+        if (names.length) return `«${names.join('، ')}» محتاجين تكتب لهم التخصيص بتاعك، وده مش متاح هنا في الشات. شيلتهم من السلة. اطلبهم من صفحاتهم في المتجر.`;
+        return 'فيه منتج في السلة محتاج تكتب له التخصيص بتاعك، وده مش متاح هنا في الشات. اطلبه من صفحته في المتجر. ولو عايز تطلب الباقي من هنا، فضّي السلة وضيفه من تاني.';
+      }
+      if (names.length === 1) return `${names[0]} needs your personalisation text, which can't be added in this chat. I removed it from your cart. Please order it from its page in the store.`;
+      if (names.length) return `${names.join(', ')} need your personalisation text, which can't be added in this chat. I removed them from your cart. Please order them from their pages in the store.`;
+      return "An item in your cart needs your personalisation text, which can't be added in this chat. Please order it from its page in the store. To order the rest here, clear the cart and add them again.";
+    },
     outOfStock: (names, locale) => (locale === 'ar'
       ? `للأسف ${names.join('، ')} خلصوا من المخزون، وشيلتهم من السلة. شوف باقي الطلب.`
       : `Sorry, ${names.join(', ')} just ran out of stock, so I removed them from your cart. Have a look at the rest.`),
