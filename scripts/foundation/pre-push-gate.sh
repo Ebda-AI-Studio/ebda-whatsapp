@@ -31,7 +31,7 @@ fi
 
 # gitleaks on the push range only (same config as CI's gitleaks workflow)
 if command -v gitleaks >/dev/null 2>&1; then
-  gitleaks detect --source . --config .gitleaks.toml --log-opts="${BASE}..HEAD" --redact --exit-code 1
+  bash "$(dirname "${BASH_SOURCE[0]}")/gitleaks-scan.sh" "${BASE}..HEAD" --config .gitleaks.toml
 else
   echo "! gitleaks not installed; CI scans this range"
 fi
@@ -40,6 +40,11 @@ fi
 FILES=$(git diff --name-only --diff-filter=ACMR "$BASE"..HEAD | grep -E '\.(ts|tsx|js|jsx|json|md)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done || true)
 if [ "$PRETTIER" = off ]; then echo "- pre-push: prettier off for this repo (.ebda-gate.json)"; FILES=""; fi
 if [ -n "$FILES" ]; then printf '%s\n' "$FILES" | xargs npx prettier --check; fi
+
+# LEARN-1222, warnings only (never fail the push): the same files in another open PR or in the merge queue; a data step with no test on existing rows.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$HERE/pr-overlap.sh" ]; then bash "$HERE/pr-overlap.sh" --branch || true; fi
+if [ -f "$HERE/backfill-test-guard.mjs" ]; then node "$HERE/backfill-test-guard.mjs" --base "$BASE" || true; fi
 
 EXTRA="${PRE_PUSH_EXTRA-scripts/ci/pre-push-extra.sh}"
 if [ -n "$EXTRA" ] && [ -f "$EXTRA" ]; then

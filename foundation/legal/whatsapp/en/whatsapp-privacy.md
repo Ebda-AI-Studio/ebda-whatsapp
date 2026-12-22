@@ -2,8 +2,8 @@
 title: Ebda Chat Privacy Policy
 slug: whatsapp-privacy
 lang: en
-updated: 2026-12-07
-version: 1.3
+updated: 2026-12-23
+version: 1.4
 ---
 
 Arabic version prevails.
@@ -44,7 +44,8 @@ We do not use messages, media or contact data of merchants or their customers to
 
 ## 5. How long we keep data
 
-- While the merchant's account is active, conversation and contact data is kept so the merchant can use the Service.
+- While the merchant's account is active, contact data and conversation records (such as names, numbers, notes and tags) are kept so the merchant can use the Service.
+- Messages, with their text and media, are kept for two years (730 days) by default and are then deleted automatically and permanently. The account owner can change this period to anything from 30 days to ten years (3,650 days), and messages older than the period chosen are deleted in the same way. Backups taken earlier expire after 30 days.
 - After the account ends, the data is deleted within 30 days. Backups expire after 30 days.
 - A merchant can erase a single contact, which removes that contact's data from the live workspace, including stored message bodies. Backups taken earlier expire after 30 days.
 - Financial records (wallet entries, top-ups, billing records) are kept as the law requires, even after the account is closed or data deletion is requested. They do not contain customers' phone numbers or names.

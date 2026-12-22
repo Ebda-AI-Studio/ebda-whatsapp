@@ -1,8 +1,8 @@
 /**
  * Ebda AI Studio's own "this address has nothing for you" pages: the Apple-style 404 and the
  * "coming soon" page for every coming-soon software product (crm, erp: ONE template, only the copy
- * differs, Ruling SUBDOMAIN-SOON-2) and the "reserved" page (hub, id). ONE pure renderer, no runtime
- * imports, so the store Worker's middleware, the marketing build and the status Worker share it.
+ * differs, Ruling SUBDOMAIN-SOON-2) and the "reserved" page (hub, id). ONE pure renderer shared by
+ * the store Worker's middleware, the marketing build and the status Worker.
  *
  * Calm on purpose: one sentence, a search box (a plain GET form to the help search, so it works with no
  * script), and a compact map of what is live. Night + gold, no orange. Arabic is Egyptian full sentences.
@@ -10,8 +10,11 @@
  *
  * FOUNDATION (F8): the renderer is a factory over the product's brand data, because the full BRAND object (domains, colours, coming-soon
  * products, support email, contact line, brand mark) lives in each product (the Store's `BRAND`). A product calls
- * `createStudioPages(BRAND, brandMarkSvg)` once and re-exports the result; its output is byte-identical to the renderer it replaced.
+ * `createStudioPages(BRAND, brandMarkSvg)` once and re-exports the result. Hosts that serve the
+ * foundation's WOFF2 files on `/fonts/` may opt in to the same-origin fonts.
  */
+
+import { surfaceCss } from './tokens';
 
 export type StudioLang = 'ar' | 'en';
 export type StudioPageKind = 'not-found' | 'coming-soon';
@@ -173,7 +176,8 @@ export interface StudioPages {
 /** Bind the studio pages to one product's brand data. */
 export function createStudioPages(
   BRAND: StudioBrand,
-  brandMarkSvg: (opts: { size?: number; cls?: string }) => string
+  brandMarkSvg: (opts: { size?: number; cls?: string }) => string,
+  { sameOriginFonts = false }: { sameOriginFonts?: boolean } = {}
 ): StudioPages {
 // NOTE: this body is deliberately NOT re-indented. It was moved from the Store verbatim and holds multi-line template literals (the CSS and the
 // HTML document); indenting them would change the served bytes. The Store's golden-hash test proves the output is unchanged.
@@ -321,7 +325,7 @@ function renderStudioPage(input: StudioPageInput): string {
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="${BRAND.colors.night}">
 <link rel="icon" href="https://${BRAND.domains.marketing}/icon.svg" type="image/svg+xml">
-<style>${CSS}</style>
+<style>${CSS}${sameOriginFonts ? `\n${surfaceCss('/fonts')}\nbody{font-family:var(--ebda-font-ui)}` : ''}</style>
 </head>
 <body>
 <a class="skip" href="#main">${lang === 'ar' ? 'تخطَّ إلى المحتوى' : 'Skip to content'}</a>
@@ -379,6 +383,7 @@ const STUDIO_PAGE_HEADERS: Readonly<Record<string, string>> = {
     "default-src 'none'",
     `script-src https://${BRAND.domains.help}`,
     "style-src 'unsafe-inline'",
+    ...(sameOriginFonts ? ["font-src 'self'"] : []),
     `connect-src https://${BRAND.domains.help} https://${BRAND.domains.docs}`,
     `img-src https://${BRAND.domains.marketing} data:`,
     `form-action https://${BRAND.domains.help}`,
