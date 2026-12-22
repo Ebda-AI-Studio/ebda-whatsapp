@@ -1,31 +1,67 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { INSTAPAY_EXTRACT_JSON_SCHEMA, INSTAPAY_EXTRACT_PROMPT } from '../foundation/instapay-extract';
+import { checkModelBypass } from '../foundation/smart-layer-bypass';
+import { readProofForAutoConfirm } from '../src/core/billing/instapay-reader';
+import type { Env } from '../src/env';
 
-// INSTAPAY-AUTO-1.11: the proof reader's Smart Layer exemption is TEMPORARY and exactly one file/function. The guard schema has no expiry field, so a test checks it here.
-const cfg = JSON.parse(readFileSync(new URL('../capabilities/guard.config.json', import.meta.url), 'utf8')) as {
-  smartLayerPaths: string[]; smartLayerExemptions?: Array<{ path: string; function: string; reason: string; expires: string; followUp: string; ruling: string }>;
-};
-const ex = cfg.smartLayerExemptions ?? [];
-/** The Smart Layer itself (engine + adapter), where model calls belong. These two names only: any other entry, a directory such as `src/` included, needs a full exemption record. */
-export const SMART_LAYER_DIRS = ['foundation/smart-layer/', 'src/core/smart-layer/'];
-/** The record check, as a function so a test can feed it a bad config. */
-export const unrecordedPaths = (paths: string[], records: Array<{ path: string }>) => paths.filter((p) => !SMART_LAYER_DIRS.includes(p) && !records.some((e) => e.path === p));
+// INSTAPAY-AUTO-1.14: the proof reader's temporary Smart Layer exemption (1.11) is gone. No single file is exempt any more, so there is no expiry date to watch.
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const cfg = JSON.parse(read('capabilities/guard.config.json')) as { smartLayerPaths: string[]; smartLayerExemptions?: unknown };
+/** The Smart Layer itself (engine + adapter), the only place where a model call belongs. */
+const SMART_LAYER_DIRS = ['foundation/smart-layer/', 'src/core/smart-layer/'];
+const READER = 'src/core/billing/instapay-reader.ts';
 
-it('every smartLayerPaths entry has a narrow exemption record (file, function, reason, expiry, follow-up, ruling) and nothing else is exempt', () => {
-  expect(cfg.smartLayerPaths.filter((p) => !SMART_LAYER_DIRS.includes(p)).sort()).toEqual(ex.map((e) => e.path).sort());
-  for (const e of ex) {
-    expect(e.path, 'an exact file, not a directory').toMatch(/\.ts$/);
-    expect(readFileSync(new URL(`../${e.path}`, import.meta.url), 'utf8')).toContain(`function ${e.function}`);
-    for (const k of ['reason', 'followUp', 'ruling'] as const) expect(e[k].length, k).toBeGreaterThan(10);
-    expect(e.expires).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(readFileSync(new URL(`../docs/rulings/${e.ruling.replace(/\.\d+$/, '')}.md`, import.meta.url), 'utf8')).toContain(e.ruling);
-  }
+describe('no file is exempt from the Smart Layer guard', () => {
+  it('smartLayerPaths is exactly the two Smart Layer directories and no exemption record exists', () => {
+    expect([...cfg.smartLayerPaths].sort()).toEqual([...SMART_LAYER_DIRS].sort());
+    expect(cfg.smartLayerExemptions).toBeUndefined();
+  });
+  it('the payment proof reader holds no direct model call', () => {
+    expect(checkModelBypass([{ path: READER, src: read(READER) }], { smartLayerPaths: SMART_LAYER_DIRS }).map((v) => v.message)).toEqual([]);
+  });
+  it('a model call put back into the reader is caught (positive control)', () => {
+    const src = `${read(READER)}\nexport const back = (env: Env) => env.AI.run('m', {});\n`;
+    expect(checkModelBypass([{ path: READER, src }], cfg)).not.toEqual([]);
+  });
 });
-it('an expired exemption fails the build until it is removed or renewed by a new ruling', () => {
-  for (const e of ex) expect(Date.now() <= Date.parse(`${e.expires}T23:59:59Z`), `${e.path} exemption expired ${e.expires}: ${e.followUp}`).toBe(true);
-});
 
-it('only the two smart-layer directories skip the record: `src/` or any other prefix fails', () => {
-  for (const bad of ['src/', 'src/core/', 'foundation/', 'src/core/smart-layer', 'src/core/smart-layer/../', 'src/routes/']) expect(unrecordedPaths([...SMART_LAYER_DIRS, bad], []), bad).toEqual([bad]);
-  expect(unrecordedPaths(SMART_LAYER_DIRS, [])).toEqual([]);
+// The exact question the model is asked. Nothing here may loosen: a warmer temperature, a missing schema or a tool would change what a payment is matched on.
+describe('the payment proof read is one fixed, schema-constrained question', () => {
+  /** Synthetic answer and bytes, not a receipt. */
+  const ANSWER = { amount: '200.00', recipientHandle: 'payee@example', date: '2026-01-02', time: '10:00', reference: '000000000001', looksEdited: false, confidence: 0.9 };
+  const bytes = new Uint8Array([1, 2, 3]).buffer as ArrayBuffer;
+  const fake = (out: unknown, extra: Record<string, unknown> = {}) => {
+    const calls: unknown[][] = [];
+    const env = { ...extra, AI: { run: async (...args: unknown[]) => { calls.push(args); if (out instanceof Error) throw out; return out; } } } as unknown as Env;
+    return { env, calls };
+  };
+
+  it('sends the default model exactly the foundation prompt, the image and the foundation schema at temperature 0, and nothing else', async () => {
+    const { env, calls } = fake({ response: JSON.stringify(ANSWER) });
+    const parsed = await readProofForAutoConfirm(env, bytes, 'image/png');
+    expect(parsed?.extract).toMatchObject({ amountMinor: 20_000, recipientHandle: 'payee@example', reference: '000000000001' });
+    expect(calls).toEqual([['@cf/mistralai/mistral-small-3.1-24b-instruct', {
+      messages: [{ role: 'user', content: [{ type: 'text', text: INSTAPAY_EXTRACT_PROMPT }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AQID' } }] }],
+      guided_json: INSTAPAY_EXTRACT_JSON_SCHEMA,
+      max_tokens: 300,
+      temperature: 0,
+    }]]);
+  });
+  it('the deployment override picks the model', async () => {
+    const { env, calls } = fake({ response: JSON.stringify(ANSWER) }, { INSTAPAY_RECEIPT_AI_MODEL: ' @cf/other/model ' });
+    await readProofForAutoConfirm(env, bytes, 'image/webp');
+    expect(calls[0]?.[0]).toBe('@cf/other/model');
+  });
+  it('a PDF, an empty file or a missing binding never reaches the model and waits for a person', async () => {
+    const { env, calls } = fake({ response: JSON.stringify(ANSWER) });
+    expect(await readProofForAutoConfirm(env, bytes, 'application/pdf')).toBeNull();
+    expect(await readProofForAutoConfirm(env, new ArrayBuffer(0), 'image/png')).toBeNull();
+    expect(calls).toEqual([]);
+    expect(await readProofForAutoConfirm({} as Env, bytes, 'image/png')).toBeNull();
+  });
+  it('a model failure or an answer that is not JSON is null (a person decides)', async () => {
+    expect(await readProofForAutoConfirm(fake(new Error('model down')).env, bytes, 'image/png')).toBeNull();
+    expect(await readProofForAutoConfirm(fake({ response: 'no object here' }).env, bytes, 'image/png')).toBeNull();
+  });
 });
