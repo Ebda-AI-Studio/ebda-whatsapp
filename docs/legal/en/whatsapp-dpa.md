@@ -2,15 +2,15 @@
 title: Ebda Chat Data Processing Agreement
 slug: whatsapp-dpa
 lang: en
-updated: 2026-11-10
-version: 1.2
+updated: 2026-12-07
+version: 1.3
 ---
 
 Arabic version prevails.
 
 # Ebda Chat Data Processing Agreement
 
-This agreement is between the merchant that uses Ebda Chat (the "Controller") and Ebda AI Studio (the "Processor"). It forms part of the Ebda Chat Terms of Service and applies to personal data that the Processor handles for the Controller in the Service, under Egypt's Personal Data Protection Law No. 151 of 2020 ("PDPL").
+This agreement is between the merchant that uses Ebda Chat (the "Controller") and ابدأ ستوديو لتكنولوجيا المعلومات, One-Person Limited Liability Company, trading as Ebda AI Studio, based in Cairo, Egypt (the "Processor"). It forms part of the Ebda Chat Terms of Service and applies to personal data that the Processor handles for the Controller in the Service, under Egypt's Personal Data Protection Law No. 151 of 2020 ("PDPL").
 
 ## 1. Subject matter
 
