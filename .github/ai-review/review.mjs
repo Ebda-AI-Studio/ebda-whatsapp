@@ -7,9 +7,10 @@
 // Infra/parse/network errors: FAIL_CLOSED=true (set by the workflow for risky paths) exits 1 so an
 // unreviewed money/auth/data change can never be labelled ai-review-passed; unset keeps the old
 // fail-open behaviour for advisory use (Ruling AIR-1, ci/ai-review/README.md).
-import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { writeFileSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readVerdict } from './verdict.mjs';
 
 // The job's own RUNNER_TEMP, never a fixed /tmp path: two runners share one Mac host and a fixed path let one PR's
 // review read another's verdict (Ruling CI-MAC-RUNNER-1).
@@ -44,35 +45,13 @@ if (repoParts.length !== 2) {
 }
 const [owner, repo] = repoParts;
 
-// 1. Pull Claude's text result out of the CLI JSON envelope (.result field)
-let modelText;
-try {
-  const envelope = JSON.parse(readFileSync(CLAUDE_OUTPUT, 'utf8'));
-  modelText = typeof envelope === 'string' ? envelope : envelope.result;
-} catch (e) {
-  infraExit(`Could not read Claude CLI output: ${e.message}`);
+// 1+2. Read the CLI envelope and parse the verdict (structured_output first, JSON text as fallback; see verdict.mjs)
+const parsed = readVerdict(CLAUDE_OUTPUT);
+if (!parsed.ok) {
+  if (parsed.text) console.error('Model output:\n', parsed.text);
+  infraExit(parsed.reason);
 }
-if (!modelText) {
-  infraExit('Empty model result');
-}
-
-// 2. Parse the finding contract (tolerate code fences / surrounding prose)
-function extractJson(s) {
-  const fenced = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : s;
-  const start = candidate.indexOf('{');
-  const end = candidate.lastIndexOf('}');
-  return candidate.slice(start, end + 1);
-}
-let result;
-try {
-  result = JSON.parse(extractJson(modelText));
-} catch (e) {
-  console.error('Model output:\n', modelText);
-  infraExit('Model did not return valid JSON');
-}
-
-if (!result || !Array.isArray(result.findings)) infraExit('Model JSON has no findings array');
+const result = parsed.verdict;
 const findings = result.findings ?? [];
 const KNOWN = ['critical', 'warning', 'info'];
 // A severity the contract does not define cannot be trusted as harmless: under fail-closed it counts as critical.

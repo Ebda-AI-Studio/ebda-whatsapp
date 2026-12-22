@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "severity": { "enum": ["critical", "warning", "info"] },
+          "category": {
+            "enum": [
+              "logic",
+              "sql-injection",
+              "edge-case",
+              "n+1",
+              "auth",
+              "payments",
+              "deletion",
+              "tenant-isolation",
+              "secret-leak",
+              "slop",
+              "other"
+            ]
+          },
+          "comment": { "type": "string" }
+        },
+        "required": ["file", "line", "severity", "category", "comment"]
+      }
+    }
+  },
+  "required": ["summary", "findings"]
+}
