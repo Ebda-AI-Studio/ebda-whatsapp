@@ -2417,6 +2417,12 @@ export class WorkspaceDO extends DurableObject<Env> {
     if (this.ensureDaily(Date.now())) await this.arm();
   }
 
+  /** Asked by the daily pass (core/backup-arm.ts): a workspace that holds anything gets its nightly backup armed, message or no message. */
+  async armBackup(): Promise<void> {
+    if (this.offboarding || this.offboarded) return;
+    if (BACKUP_TABLES.some((t) => this.sql.exec(`SELECT 1 FROM ${t} LIMIT 1`).toArray().length)) await this.ensureBackupAlarm();
+  }
+
   /** The one DO alarm always points at the earliest pending task. */
   private async arm(): Promise<void> {
     const next = earliestDue(this.sql);

@@ -7,8 +7,13 @@ cd "$(dirname "$0")/.."
 DATE="${1:-$(TZ=Africa/Cairo date +%F)}"
 [[ "$DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date: $DATE" >&2; exit 2; }
 DEST="${EBDA_WA_BACKUP_DIR:-$HOME/Backups/ebda-whatsapp}/$DATE"
+# Customer data: owner-only, and out of Time Machine, whose copies would outlive the 30 days the privacy policy states.
+umask 077
 mkdir -p "$DEST"
-TABLES=(contacts conversations messages message_status_events)
+chmod 700 "$(dirname "$DEST")"
+if command -v tmutil >/dev/null; then tmutil addexclusion "$(dirname "$DEST")" || echo "warn: could not exclude the backup folder from Time Machine" >&2; fi
+# Every table of the snapshot (BACKUP_TABLES in src/core/backup.ts; test/backup-pull-tables.test.ts keeps the two equal).
+TABLES=(contacts conversations messages message_status_events notes conversation_tags templates uploads store_orders store_state agent_state credit_ledger contact_tags imports import_rejects segments campaigns campaign_pages campaign_recipients campaign_links connectors wallet_ledger wallet_holds billable_sends ledger_outbox consent_proofs quick_replies)
 
 # D1 first: it must not depend on every workspace snapshot being present.
 npx wrangler d1 export ebda-wa-platform --remote --output "$DEST/d1-ebda-wa-platform.sql" >/dev/null

@@ -5,6 +5,7 @@ import { invitationsRoutes } from './routes/invitations';
 import { auditWrites } from './core/audit';
 import { eraseContactFlow } from './core/contact-erase';
 import { purgeNewCapUsage } from './core/campaigns/new-cap';
+import { armBackups } from './core/backup-arm';
 import { reconcileRefundBounds } from './core/billing/refund-excess';
 import * as Sentry from '@sentry/cloudflare';
 import { env as workerEnv } from 'cloudflare:workers';
@@ -437,6 +438,7 @@ export async function dailyBilling(env: Env): Promise<void> {
   await sweepShared(env).catch((err) => alert('shared_sweep_failed', { error: err instanceof Error ? err.name : 'error' }));
   await sweepDeletionRequests(env).catch((err) => alert('meta_deletion_needs_review', { reason: 'sweep_failed', error: err instanceof Error ? err.name : 'error' }));
   await purgeNewCapUsage(env).catch((err) => alert('shared_sweep_failed', { error: err instanceof Error ? err.name : 'error', what: 'new_cap_usage' }));
+  await armBackups(env).catch((err) => console.error(JSON.stringify({ cron: 'backup_arm', error: err instanceof Error ? err.name : 'error' })));
 }
 
 let warnedNoDsn = false;
