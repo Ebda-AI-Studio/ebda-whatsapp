@@ -1,7 +1,7 @@
 {
   "name": "@ebda/foundation",
-  "version": "0.4.26",
-  "foundationCommit": "d07220a6f0a8a49b0f67686840c825120302a470",
+  "version": "0.4.27",
+  "foundationCommit": "1ca7a23197b9320d3477fdfe95bc738c4fe9c633",
   "private": true,
   "license": "UNLICENSED",
   "exports": {

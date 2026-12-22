@@ -2,8 +2,8 @@
 title: Ebda Chat Terms of Service
 slug: whatsapp-terms
 lang: en
-updated: 2026-12-07
-version: 1.3
+updated: 2026-12-23
+version: 1.4
 ---
 
 Arabic version prevails.
@@ -50,7 +50,7 @@ You give us accurate information and keep your login details secret. You are res
 
 ## 6. Prepaid wallet
 
-6.1 The wallet is a prepaid balance in Egyptian pounds (EGP). You top it up by card payment through our payment provider. The card fee is shown and added on top of the amount you enter, and the wallet is credited exactly the amount you entered. The balance is credited when the payment provider confirms the payment.
+6.1 The wallet is a prepaid balance in Egyptian pounds (EGP). You top it up by InstaPay transfer: you transfer the exact amount shown, with the reference we give you, and upload the transfer receipt, and the wallet is credited with that amount once the transfer is confirmed. You can also top it up by card, through our payment provider, once card payment is available in the Service. For a card payment, the card fee is shown and added on top of the amount you enter, the wallet is credited exactly the amount you entered, and the balance is credited when the payment provider confirms the payment.
 
 6.2 Because Meta prices in US dollars, we convert each charge to EGP at the exchange rate in effect when the message is delivered, plus an exchange-rate buffer that covers movements between the rate and the time of payment. The rate, the buffer and the resulting price are stored with each statement entry, and past entries are not recalculated.
 
