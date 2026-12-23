@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureSessionCheck } from '../src/core/identity/session';
-import { runOffboarding } from '../src/core/ops/offboarding';
 import { OP1, OP2, apiFor, operatorCall, storeId as W0, useApiKey } from './helpers/api';
+import { runOffboarding } from './helpers/legal-hold-lifted';
 import { own } from './helpers/workspace';
 
 useApiKey();

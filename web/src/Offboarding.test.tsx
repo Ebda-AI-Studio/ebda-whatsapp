@@ -95,6 +95,31 @@ describe('delete this store\'s WhatsApp account (owner)', () => {
     expect(within(c).queryByRole('button')).toBeNull();
   });
 
+  it('LEGAL-STOP-1223: a waiting deletion says it waits for a legal check instead of naming a date, and can still be cancelled', async () => {
+    const source = await openWallet('owner', { legalHold: true });
+    const c = await card();
+    expect(await within(c).findByText(t.offLegalHold)).toBeTruthy();
+    expect(within(c).getByText(t.offLegalHoldPay)).toBeTruthy();
+    expect(within(c).queryByText(t.offPending(dateTime(NOW + 14 * DAY, 'ar')))).toBeNull();
+    vi.spyOn(source.wallet!, 'cancelOffboarding').mockResolvedValue(undefined);
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: t.offCancel })));
+    await act(async () => fireEvent.click(await within(c).findByRole('button', { name: t.offAsk })));
+    expect(within(c).getByText(t.offLegalHoldAsk)).toBeTruthy(); // read before asking again
+  });
+
+  it('LEGAL-STOP-1223: a deletion that had started says it is stopped, not that it is running; our own request names the check too', async () => {
+    await openWallet('owner', { state: 'running', legalHold: true });
+    expect(await within(await card()).findByText(t.offLegalHoldRunning)).toBeTruthy();
+    expect(within(await card()).queryByText(t.offRunning)).toBeNull();
+    cleanup();
+    await openWallet('owner', { requestedRole: 'operator', legalHold: true });
+    expect(await within(await card()).findByText(t.offLegalHold)).toBeTruthy();
+  });
+
+  it('LEGAL-STOP-1223: the Arabic wording is wholly Arabic', () => {
+    for (const s of [t.offLegalHold, t.offLegalHoldPay, t.offLegalHoldRunning, t.offLegalHoldAsk, t.offOpHeldWhy.legal_hold!]) expect(s).not.toMatch(/[A-Za-z]/);
+  });
+
   it('a balance that changed while the owner read the page is explained, not swallowed', async () => {
     const source = await openWallet('owner');
     source.wallet!.requestOffboarding = vi.fn().mockRejectedValue(new ApiError('invalid_request', 409, 'wallet_balance_remains'));
@@ -165,6 +190,22 @@ describe('operator console: workspace deletion', () => {
     const cancel = vi.spyOn(source.operator!, 'cancelOffboarding');
     await act(async () => fireEvent.click(await within(c).findByRole('button', { name: t.offCancel })));
     expect(cancel).toHaveBeenCalledWith('ws-sample', 'طلب كتابي من صاحب المتجر');
+  });
+
+  it('LEGAL-STOP-1223: the operator reads that the deletion waits for a legal check, before and after the first run', async () => {
+    const source = await openOp();
+    const c = await screen.findByRole('region', { name: t.offOpTitle });
+    fill(c, 'ws-sample', 'أمر قانوني رقم 12');
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: t.offOpNow })));
+    const base = await source.operator!.offboarding('ws-sample');
+    const status = vi.spyOn(source.operator!, 'offboarding').mockResolvedValue({ ...base, legalHold: true });
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: t.offOpLoad })));
+    expect(await within(c).findByText(t.offLegalHold)).toBeTruthy();
+    expect(within(c).queryByText(t.offPending(dateTime(base.executeAfter, 'ar')))).toBeNull();
+    status.mockResolvedValue({ ...base, legalHold: true, lastError: 'held:legal_hold' });
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: t.offOpLoad })));
+    expect(await within(c).findByText(t.offOpHeldWhy.legal_hold!, { exact: false })).toBeTruthy();
+    expect(within(c).getByRole('button', { name: t.offCancel })).toBeTruthy();
   });
 
   it('OFFBOARD-2ND-APPROVER-1 and the abuse hold: the second operator gets an Approve button with the reason; a held abuse suspension gets Release; both need the reason', async () => {

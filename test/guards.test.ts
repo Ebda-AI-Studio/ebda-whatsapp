@@ -15,6 +15,14 @@ it('a lockfile checksum is not a brand string, a package name still is', () => {
   expect(withoutChecksums('    "node_modules/fwb-kit": {')).toMatch(/fwb/i);
 });
 
+it('LEGAL-STOP-1223: nothing in src lifts the legal hold, no environment value reaches it, and the wipe has one caller', () => {
+  expect(findMatches(/liftLegalHoldInTest['"]?\s*:\s*true/, 'src')).toEqual([]);
+  const hold = readFileSync(new URL('../src/core/ops/legal-hold.ts', import.meta.url), 'utf8');
+  expect(hold).toMatch(/^export const LEGAL_HOLD: boolean = true;$/m);
+  expect(hold).not.toMatch(/\benv\b|process\./);
+  expect(findMatches(/\.offboardWipe\(/, 'src').map((m) => m.replace(/:\d+$/, ''))).toEqual(['src/core/ops/offboarding.ts']);
+});
+
 it('money code never uses INSERT OR IGNORE (it also swallows CHECK violations: a row with a bad state would vanish); use ON CONFLICT DO NOTHING', () => {
   expect(findMatches(/INSERT OR IGNORE/i, 'src/core/billing')).toEqual([]);
 });

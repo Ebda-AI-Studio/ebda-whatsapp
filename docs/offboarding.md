@@ -2,6 +2,8 @@
 
 An owner or an operator can delete a workspace. Nothing is deleted at once: a **14-day cooling-off** gives the owner time to change their mind. After it a resumable job erases everything the merchant put here and keeps only the money records the law requires.
 
+**LEGAL-STOP-1223 - no deletion runs today.** The run below also erases payment proofs and wallet ledger detail that the law may oblige us to keep, so `LEGAL_HOLD` (`src/core/ops/legal-hold.ts`) holds every run, owner or operator, "Delete now" included, and one that had already started (`held:legal_hold`). A request can still be made and cancelled; it waits, and the screens say so. While it waits, new payments stay refused (OFFBOARD-FREEZE-1) until it is cancelled. There is no environment switch: ending the hold is a reviewed code change, after the run keeps those records. Cost: personal data also waits, so the hold must be short.
+
 ## API
 | Who | Call | Notes |
 |---|---|---|
@@ -25,6 +27,7 @@ The run is claimed with ONE conditional write (`state IN ('pending','running') A
 ## What the run does (daily cron, or "run now")
 Steps are idempotent and recorded in `offboarding.steps_done`; a failed run resumes at the failing step (alert `offboarding_failed`, P1) and a finished one is a no-op.
 1. **hold check** (before anything is touched; `last_error = held:<reason>`, alert `offboarding_held` P1 once, retried daily):
+   - `legal_hold`: checked first, and also for a run that already did some steps (LEGAL-STOP-1223, above).
    - `open_refund`, `open_card_refund`, `payment_in_flight`: ANY open money row however old: a refund, a card refund, a top-up or package order still `pending`, a package order `paid` and not granted, an InstaPay request awaiting proof / under review / confirmed and not granted (OFFBOARD-HOLD-2: the age windows are gone; a late confirmation would otherwise credit a deleted workspace).
    - `suspended_abuse`: the workspace is suspended for any reason other than this deletion's own, and no operator released it (OFFBOARD-ABUSE-1).
    - `second_approval_required` (OFFBOARD-2ND-APPROVER-1).

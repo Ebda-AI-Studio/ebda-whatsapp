@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { offboardingRequest } from '../core/api/contract';
 import type { AuthVars } from '../core/identity/middleware';
 import { cancelOffboarding, getOffboarding, requestOffboarding } from '../core/ops/offboarding';
+import { LEGAL_HOLD } from '../core/ops/legal-hold';
 import type { Env } from '../env';
 
 type E = { Bindings: Env; Variables: AuthVars };
@@ -13,7 +14,7 @@ const ownerOnly = (role: string) => role === 'owner';
 
 offboardingRoutes.get('/stores/:storeId/offboarding', async (c) => {
   if (!readers(c.get('storeRole'))) return c.json({ error: 'forbidden' }, 403);
-  return c.json((await getOffboarding(c.env, c.req.param('storeId'))) ?? { state: 'none' });
+  return c.json((await getOffboarding(c.env, c.req.param('storeId'))) ?? { state: 'none', legalHold: LEGAL_HOLD });
 });
 
 offboardingRoutes.post('/stores/:storeId/offboarding', async (c) => {

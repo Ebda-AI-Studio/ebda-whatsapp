@@ -2,7 +2,8 @@
 import { SELF, env, runInDurableObject } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureSessionCheck } from '../src/core/identity/session';
-import { COOLING_OFF_MS, OFFBOARD_TABLES, pseudonymFor, runDueOffboardings, runOffboarding } from '../src/core/ops/offboarding';
+import { COOLING_OFF_MS, OFFBOARD_TABLES, pseudonymFor } from '../src/core/ops/offboarding';
+import { runDueOffboardings, runOffboarding } from './helpers/legal-hold-lifted';
 import { OP1, apiFor, operatorCall, storeId as W, useApiKey } from './helpers/api';
 import { fund } from './helpers/billing';
 import { openChat, own, rows, workspace } from './helpers/workspace';

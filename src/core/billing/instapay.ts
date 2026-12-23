@@ -26,6 +26,7 @@ import { alert } from '../observability';
 import { LAST_REASON_ID, REASON_PLACEHOLDER, billingAudit, reasonStmt } from '../audit-reason';
 import { frozenForOffboarding } from '../ops/offboarded';
 import { DRAIN_PAGE, drainKeyset, type PassOpts } from './drain';
+import { legallyHeld, type LegalHoldSeam } from '../ops/legal-hold';
 import { getDuplicateIndex, releaseClaimsOf, triggerAutoConfirm } from './instapay-auto';
 import { normalizeReferenceKey } from '../../../foundation/instapay-dedupe';
 
@@ -670,13 +671,17 @@ export async function markRejectionsSeen(env: Env, workspaceId: string, now = Da
 
 // ---- proof lifecycle (M-096) -----------------------------------------------------------------------------------------------------
 
-/** A proof image is kept 180 days after the decision (the longest realistic bank-dispute window), then deleted; the hash stays so a re-used transfer is still caught. */
+/** The old period (180 days after the decision, the longest realistic bank-dispute window). Not applied while the legal hold is on: the legal period has to replace it before the hold ends. The hash stays so a re-used transfer is still caught. */
 export const PROOF_RETENTION_MS = 180 * 86_400_000;
 
-/** Daily: deletes the proof of every request decided more than 180 days ago, page by page. An undecided request keeps its proof whatever its age. A refused R2 delete keeps the reference (retried tomorrow) and alerts. */
-export async function purgeInstapayProofs(env: Env, now = Date.now(), opts: PassOpts = {}): Promise<{ deleted: number; failed: number }> {
+/**
+ * Daily. LEGAL-STOP-1223: a proof image is the document behind a payment, so while the legal hold is on this deletes nothing.
+ * Without the hold: deletes the proof of every request decided longer ago than the period, page by page. An undecided request keeps its proof whatever its age. A refused R2 delete keeps the reference (retried tomorrow) and alerts.
+ */
+export async function purgeInstapayProofs(env: Env, now = Date.now(), opts: PassOpts & LegalHoldSeam = {}): Promise<{ deleted: number; failed: number }> {
   const size = opts.page ?? DRAIN_PAGE;
   const out = { deleted: 0, failed: 0 };
+  if (legallyHeld(opts)) return out;
   await drainKeyset<{ id: string; proof_key: string; decided_at: number }, [number, string]>({
     name: 'purge_instapay_proofs', pageSize: size, ...(opts.maxBatches ? { maxBatches: opts.maxBatches } : {}),
     page: async (after) => (await env.DB.prepare(`SELECT id, proof_key, decided_at FROM instapay_requests WHERE proof_key IS NOT NULL AND decided_at IS NOT NULL AND decided_at < ?1 ${after ? 'AND (decided_at > ?2 OR (decided_at = ?2 AND id > ?3))' : ''} ORDER BY decided_at, id LIMIT ${size}`)
