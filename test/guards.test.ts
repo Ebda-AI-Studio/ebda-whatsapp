@@ -28,6 +28,13 @@ it('money code never uses INSERT OR IGNORE (it also swallows CHECK violations: a
   expect(findMatches(/INSERT OR IGNORE/i, 'src/core/billing')).toEqual([]);
 });
 
+it('a send or a hold is looked up by its id only inside the billing engine, which knows both forms of a message id (billing/message-ref.ts)', () => {
+  const exact = /\b(?:FROM|JOIN|UPDATE) (?:billable_sends|wallet_holds)\b.*\bWHERE (?:wamid|ref) (?:=|IN)/i;
+  const hits = findMatches(exact, 'src').map((h) => h.replace(/:\d+$/, ''));
+  expect(hits).toContain('src/core/billing/engine.ts'); // the pattern still sees the real lookups
+  expect(hits.filter((f) => f !== 'src/core/billing/engine.ts'), 'use Billing.messageHold / onStatus: an exact lookup misses rows in the other form').toEqual([]);
+});
+
 // This repo is public: an owner's or merchant's own mailbox never sits in a tracked file. Same rule and same provider list as the foundation's
 // no-personal-mailbox test. It covers these free-mail providers only, with `@` or its url-encoded form; it does not see git history. Only the
 // exact made-up fixture addresses in MADE_UP pass, and they are built from pieces so this file holds no address of its own.

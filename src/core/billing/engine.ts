@@ -4,15 +4,17 @@
  *  2. Every balance write reads `balance_after` and writes the new row in ONE synchronous transaction with no await between (rate data is
  *     passed in, never fetched): two concurrent writers cannot both read the same balance.
  *  3. available = balance - held. A hold is checked and written in the same synchronous step, so concurrent sends cannot overdraw.
- *  4. One charge per Meta message id: the ref `meta:<wamid>` is unique, so duplicate and out-of-order webhooks charge once.
+ *  4. One charge per Meta message id: the ref `meta:<wamid>` is unique, so duplicate and out-of-order webhooks charge once. An id may be stored
+ *     in two forms (message-ref.ts): lookups that start from Meta's id try both, and a send has one row.
  *  5. Every terminal message state settles its hold (released, charged or expired); holds and billable_sends are never deleted.
  *  6. Only `platform_line` numbers are ever debited. A `merchant_card` number records Meta's cost for display and never touches the balance.
- *  7. No phone number, name or message text enters a money table (the `to` number is reduced to a market code before it is stored).
+ *  7. No name or message text enters a money table, and the `to` number is reduced to a market code before it is stored.
  */
 import type { SendJob } from '../send-queue';
 import type { StatusPricing } from '../meta/webhook-schema';
 import { addTask } from '../scheduler';
 import { countryOf } from './country';
+import { holdRefForms, messageIdForms } from './message-ref';
 import { ensureTrueupTask } from './trueup';
 import { DEFAULT_SETTINGS, fundingOf, normaliseCategory, priceAt, pricingReady, settingsAt, type Funding } from './pricing';
 import { alert } from '../observability';
@@ -41,6 +43,8 @@ export type WalletKind = 'topup' | 'meta_charge' | 'meta_adjust' | 'ai_charge' |
 export type PostArgs = {
   kind: WalletKind; netMinor: number; vatMinor?: number; ref: string; now: number;
   wamid?: string; category?: string; usdMicros?: number; rateVer?: number; fxVer?: number; pricingVer?: number; actor?: string; note?: string;
+  /** Other refs that would name this same movement (the other form of a message id): when one of them is posted, this is a duplicate. Never written. */
+  sameRefs?: string[];
 };
 export type WalletPosted = { ok: true; balance: number; amountMinor: number } | { ok: false; reason: 'duplicate' | 'invalid' };
 
@@ -107,7 +111,9 @@ export class Billing {
     const vat = a.vatMinor ?? 0;
     const amount = a.netMinor + vat;
     if (!Number.isSafeInteger(a.netMinor) || !Number.isSafeInteger(vat) || amount === 0 || !a.ref) return { ok: false, reason: 'invalid' };
-    if (this.sql.exec('SELECT 1 FROM wallet_ledger WHERE ref = ?', a.ref).toArray().length) return { ok: false, reason: 'duplicate' };
+    for (const ref of [a.ref, ...(a.sameRefs ?? [])]) {
+      if (this.sql.exec('SELECT 1 FROM wallet_ledger WHERE ref = ?', ref).toArray().length) return { ok: false, reason: 'duplicate' };
+    }
     const balance = this.balance() + amount;
     this.sql.exec(
       `INSERT INTO wallet_ledger (at, kind, net_minor, vat_minor, amount_minor, balance_after, ref, wamid, category, usd_micros, rate_ver, fx_ver, pricing_ver, actor, note)
@@ -189,6 +195,15 @@ export class Billing {
     return this.sql.exec<HoldRow>('SELECT ref, parent_ref, amount_minor, category_est, state, wait_until, expires_at, number_id, country, funding FROM wallet_holds WHERE ref = ?', ref).toArray()[0];
   }
 
+  /** The hold of one send, by its message key, in whichever form it was written and in ANY state (a released hold is reopened under its own ref). */
+  messageHold(key: string): HoldRow | undefined {
+    for (const ref of holdRefForms(key)) {
+      const h = this.hold(ref);
+      if (h) return h;
+    }
+    return undefined;
+  }
+
   /** How much of a campaign page's reservation its messages have not yet used. */
   parentRoom(parentRef: string): number {
     const p = this.hold(parentRef);
@@ -204,8 +219,8 @@ export class Billing {
    * at once (the Store falls back to email). A number paid by the merchant's card is never held against.
    */
   onClaim(job: SendJob, a: { now: number; createdAt: number; windowEndsAt: number | null; parentRef?: string | null; atQueue?: boolean }): ClaimBill {
-    const ref = `msg:${job.idempotencyKey}`;
-    const have = this.hold(ref);
+    const have = this.messageHold(job.idempotencyKey);
+    const ref = have?.ref ?? `msg:${job.idempotencyKey}`;
     if (have && (have.state === 'held' || have.state === 'charged')) return { kind: 'ok' };
     if (!pricingReady(this.sql)) return { kind: 'defer' };
     const funding = fundingOf(this.sql, job.phoneNumberId);
@@ -317,7 +332,8 @@ export class Billing {
    * not billable). Idempotent; a charged hold is left alone. Also forgets a wait.
    */
   settleHold(key: string, outcome: 'failed' | 'dropped' | 'erased' | 'opted_out' | 'cancelled' | 'not_billable' | 'enqueue_failed' | 'rate_limited' | 'sender_unavailable' | 'send_dlq', now: number): void {
-    this.close(`msg:${key}`, 'released', outcome, now);
+    const h = this.messageHold(key);
+    if (h) this.close(h.ref, 'released', outcome, now);
     this.sql.exec('DELETE FROM wallet_waits WHERE key = ?', key);
   }
 
@@ -340,16 +356,26 @@ export class Billing {
 
   // ---- after the send -----------------------------------------------------------------------------------------------
 
-  /** Meta accepted the message: from now on the wamid is what money hangs on. Idempotent. */
+  /** Meta accepted the message: from now on the wamid is what money hangs on. Idempotent, in either form of the id: a send has ONE row, so it is charged once. */
   onAccepted(key: string, wamid: string, now: number): void {
-    const h = this.hold(`msg:${key}`);
-    if (!h) return;
+    const h = this.messageHold(key);
+    if (!h || this.sendByMetaId(wamid)) return;
     this.sql.exec(
       'INSERT INTO billable_sends (wamid, hold_ref, number_id, country, category_est, funding, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
       wamid, h.ref, h.number_id, h.country, h.category_est, h.funding ?? 'merchant_card', now,
     );
   }
 
+  /** Finds a send while Meta's id is in hand, in whichever form it was written. From here on use only the row's own `wamid`. */
+  private sendByMetaId(metaId: string): SendRow | undefined {
+    for (const id of messageIdForms(metaId)) {
+      const bs = this.send(id);
+      if (bs) return bs;
+    }
+    return undefined;
+  }
+
+  /** One send by the id stored on its row (exact). */
   private send(wamid: string): SendRow | undefined {
     return this.sql.exec<SendRow>(
       `SELECT wamid, hold_ref, number_id, country, category_est, category_meta, pricing_model, billable, funding, delivered_at, charged_ref, charged_category, charged_minor, unpriced, pending_rate
@@ -359,12 +385,13 @@ export class Billing {
 
   /** Applies one Meta status (with its `pricing` object, if any) to the money side of that message. Safe in any order and any number of times. */
   onStatus(e: BillingStatus, now: number): void {
-    const bs = this.send(e.wamid);
+    const bs = this.sendByMetaId(e.wamid);
     if (!bs) return;
+    const id = bs.wamid; // the form this send was born with: every statement below uses it, never e.wamid
     if (e.pricing) {
       this.sql.exec(
         'UPDATE billable_sends SET billable = coalesce(?, billable), pricing_model = coalesce(?, pricing_model), category_meta = coalesce(?, category_meta), type = coalesce(?, type) WHERE wamid = ?',
-        e.pricing.billable === null ? null : e.pricing.billable ? 1 : 0, e.pricing.pricingModel, e.pricing.category ? normaliseCategory(e.pricing.category) : null, e.pricing.type, e.wamid,
+        e.pricing.billable === null ? null : e.pricing.billable ? 1 : 0, e.pricing.pricingModel, e.pricing.category ? normaliseCategory(e.pricing.category) : null, e.pricing.type, id,
       );
     }
     if (e.status === 'failed') {
@@ -372,11 +399,11 @@ export class Billing {
       return;
     }
     if (e.status === 'delivered' || e.status === 'read') {
-      this.sql.exec('UPDATE billable_sends SET delivered_at = coalesce(delivered_at, ?) WHERE wamid = ?', e.ts * 1000, e.wamid);
+      this.sql.exec('UPDATE billable_sends SET delivered_at = coalesce(delivered_at, ?) WHERE wamid = ?', e.ts * 1000, id);
     }
-    if (e.status === 'sent' && e.pricing) this.reEstimate(e.wamid, now);
-    this.settleDelivered(e.wamid, now);
-    this.adjustIfCategoryChanged(e.wamid);
+    if (e.status === 'sent' && e.pricing) this.reEstimate(id, now);
+    this.settleDelivered(id, now, { metaId: e.wamid });
+    this.adjustIfCategoryChanged(id, e.wamid);
   }
 
   /** `sent` + pricing: Meta says which category it will bill, so the hold follows that, not our guess. */
@@ -393,8 +420,9 @@ export class Billing {
    * Charges on the FIRST delivered or read with a billable flag, at the rate version in effect at delivery. Not billable: the hold is
    * released. A late billable event still charges even if the hold expired (the charge never needs the hold). Service messages on an
    * `platform_line` number are charged at the normal service rate whatever Meta billed (WA-SHARED-FREE-1; trued up at month close).
+   * `wamid` is the id stored on the row; `metaId` is Meta's own id when a status brought it, so a charge posted under the other form is seen too.
    */
-  private settleDelivered(wamid: string, now: number, late = false): void {
+  private settleDelivered(wamid: string, now: number, { late = false, metaId = wamid }: { late?: boolean; metaId?: string } = {}): void {
     const bs = this.send(wamid);
     if (!bs || bs.charged_ref || bs.delivered_at === null || bs.unpriced) return;
     const category = bs.category_meta ?? bs.category_est ?? 'service';
@@ -435,7 +463,7 @@ export class Billing {
     }
     if (price.amountMinor > 0) {
       this.post({
-        kind: 'meta_charge', netMinor: -price.netMinor, vatMinor: -price.vatMinor, ref: `meta:${wamid}`, now, wamid, category,
+        kind: 'meta_charge', netMinor: -price.netMinor, vatMinor: -price.vatMinor, ref: `meta:${wamid}`, sameRefs: messageIdForms(metaId).map((id) => `meta:${id}`), now, wamid, category,
         usdMicros: price.usdMicros, rateVer: price.rateVer, fxVer: price.fxVer, pricingVer: price.pricingVer, ...(price.note ? { note: price.note } : {}),
       });
     }
@@ -452,7 +480,7 @@ export class Billing {
     for (const r of this.sql.exec<{ wamid: string; delivered_at: number }>('SELECT wamid, delivered_at FROM billable_sends WHERE pending_rate = 1 ORDER BY delivered_at').toArray()) {
       this.sql.exec('UPDATE billable_sends SET pending_rate = 0 WHERE wamid = ?', r.wamid);
       // The version in effect at delivery, else the earliest one published after it (versions are published ahead, so none may "predate" a past delivery).
-      this.settleDelivered(r.wamid, now, true);
+      this.settleDelivered(r.wamid, now, { late: true });
       const still = this.send(r.wamid);
       if (still?.pending_rate && now - r.delivered_at >= PENDING_RATE_MAX_MS) this.chargeEstimate(r.wamid, now);
     }
@@ -467,14 +495,14 @@ export class Billing {
       alert('rate_missing_no_estimate', { workspace: this.workspaceId, country: bs?.country });
       return;
     }
-    this.post({ kind: 'meta_charge', netMinor: -h.amount_minor, ref: `meta:${wamid}`, now, wamid, category: bs.category_meta ?? bs.category_est ?? 'service', note: 'estimate: no rate published' });
+    this.post({ kind: 'meta_charge', netMinor: -h.amount_minor, ref: `meta:${wamid}`, sameRefs: messageIdForms(wamid).map((id) => `meta:${id}`), now, wamid, category: bs.category_meta ?? bs.category_est ?? 'service', note: 'estimate: no rate published' });
     this.sql.exec('UPDATE billable_sends SET pending_rate = 0, charged_ref = ?, charged_category = ?, charged_minor = ? WHERE wamid = ?', `meta:${wamid}`, bs.category_meta ?? bs.category_est, h.amount_minor, wamid);
     if (bs.hold_ref) this.close(bs.hold_ref, 'charged', null, now);
     alert('rate_missing_estimate_charged', { workspace: this.workspaceId, country: bs.country });
   }
 
   /** Meta's billed category wins: a later status that names another category than the one we charged posts the difference as meta_adjust. */
-  private adjustIfCategoryChanged(wamid: string): void {
+  private adjustIfCategoryChanged(wamid: string, metaId: string): void {
     const bs = this.send(wamid);
     if (!bs || bs.funding !== 'platform_line' || !bs.charged_ref || !bs.category_meta || bs.delivered_at === null) return;
     if (bs.category_meta === bs.charged_category) return;
@@ -488,7 +516,7 @@ export class Billing {
     const diffVat = price.vatMinor - oldVat;
     if (diffNet + diffVat !== 0) {
       this.post({
-        kind: 'meta_adjust', netMinor: -diffNet, vatMinor: -diffVat, ref: `adj:${wamid}:${bs.category_meta}`, now: bs.delivered_at, wamid, category: bs.category_meta,
+        kind: 'meta_adjust', netMinor: -diffNet, vatMinor: -diffVat, ref: `adj:${wamid}:${bs.category_meta}`, sameRefs: messageIdForms(metaId).map((id) => `adj:${id}:${bs.category_meta}`), now: bs.delivered_at, wamid, category: bs.category_meta,
         usdMicros: price.usdMicros, rateVer: price.rateVer, fxVer: price.fxVer, pricingVer: price.pricingVer,
       });
     }

@@ -1128,7 +1128,7 @@ export class WorkspaceDO extends DurableObject<Env> {
           fail('plan_blocked');
           continue;
         }
-        const h = this.sql.exec<{ number_id: string | null; funding: string | null; state: string }>('SELECT number_id, funding, state FROM wallet_holds WHERE ref = ?', `msg:${m.key}`).toArray()[0];
+        const h = this.billing.messageHold(m.key);
         if (!h || h.state !== 'held' || h.funding !== 'platform_line' || !h.number_id) continue; // not held against the wallet: the claim decides
         this.billing.settleHold(m.key, 'dropped', now);
         const bill = this.billing.onClaim({ workspaceId: this.workspaceId, phoneNumberId: h.number_id, to: m.wa_id, idempotencyKey: m.key, kind: 'template', template: { name, language, components: [] } }, { now, createdAt: now, windowEndsAt: null, atQueue: true });
@@ -2770,7 +2770,7 @@ export class WorkspaceDO extends DurableObject<Env> {
       let statusEvents = 0;
       let keys = 0;
       // Jobs already in the queue (or waiting in the scheduler) name this contact: cancel the waiting ones and remember the
-      // keys of the rest so claimSend drops them. The keys are opaque ids (wamid / client uuid), not personal data.
+      // keys of the rest so claimSend drops them.
       this.sql.exec("DELETE FROM scheduled_tasks WHERE kind IN ('send_release', 'wallet_wait') AND json_extract(payload, '$.job.to') = ?", waId);
       for (const m of msgs) {
         if (m.idempotency_key) {
