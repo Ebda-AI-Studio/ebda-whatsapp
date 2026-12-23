@@ -45,7 +45,7 @@
     "Egypt (+20) only by default",
     "Limits: 5 codes per phone per 10 min, 30 per workspace per window",
     "Code never logged; stored masked",
-    "Platform sign-in codes use a separate platform number (WA-OTP-SENDER-1), not the merchant number",
+    "Platform sign-in codes use a separate platform number, not the merchant number",
     "Failures: invalid, country_not_allowed, not_found, disabled, no_number, template_unavailable, rate_limited, send_failed, wallet_empty, unavailable",
     "Turning ON needs a single-use confirm token from the preview step; every toggle writes an audit row (store_link.toggle)"
   ],

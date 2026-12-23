@@ -1,9 +1,15 @@
+import { useEffect } from 'react';
 import type { OrderSummaryDto } from '../../../src/core/api/contract';
 import { BRAND } from '@brand';
 import { STRINGS, num, type Lang, type Strings } from '../i18n';
 
 /** The product's name in the interface language, for copy that names it. */
 export const productName = (lang: Lang): string => (lang === 'ar' ? BRAND.productNameAr ?? BRAND.productName : BRAND.productName);
+
+/** The tab's name on a screen outside the app shell: the product, in the language that screen is showing. */
+export function useProductTitle(lang: Lang): void {
+  useEffect(() => { document.title = productName(lang); }, [lang]);
+}
 
 export function formatMoney(minor: number, currency: string, lang: Lang): string {
   const digits = minor % 100 === 0 ? 0 : 2; // whole pounds stay clean; piasters are never rounded away

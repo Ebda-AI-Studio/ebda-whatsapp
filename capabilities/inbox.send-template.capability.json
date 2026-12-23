@@ -51,7 +51,7 @@
     "On the shared platform number: marketing templates are refused, templates come from the platform catalogue, wallet pays Meta",
     "Number quality drops to YELLOW/RED or WhatsApp restricts the account: campaigns auto-pause, no new templates until recovered; campaigns never restart by themselves",
     "Meta may reclassify a utility template as marketing (cost + consent change)",
-    "No active package: sends, agent and number connect answer 403 plan_required (no free plan, WA-NOFREE-1); a past_due package keeps replies/confirmations up to 7 days"
+    "No active package: sends, agent and number connect answer 403 plan_required (there is no free plan); a past_due package keeps replies/confirmations up to 7 days"
   ],
   "gaps": [
     "Merchant cannot create templates in UI (see templates.create-submit)",

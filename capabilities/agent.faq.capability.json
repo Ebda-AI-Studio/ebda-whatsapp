@@ -39,8 +39,8 @@
     "Write shipping, exchange, payment details in the knowledge box and save"
   ],
   "edgeCases": [
-    "Indexing: \"Preparing your knowledge for search\" until ready; main reads via vector index (empty in prod today per pr 79 notes)",
-    "pr 79: up to 3 KB read whole; larger needs the index and warns"
+    "Indexing: \"Preparing your knowledge for search\" until ready; a longer FAQ is searched once it is ready",
+    "Up to about 3,000 characters is read whole; a longer text is searched and the screen warns until it is ready"
   ],
   "gaps": [
     "Mismatch: on main a short FAQ depends on the index; pr 79 fixes with inline read"

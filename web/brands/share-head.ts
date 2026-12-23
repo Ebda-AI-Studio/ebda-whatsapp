@@ -13,6 +13,8 @@ export function shareHead(brand: Pick<WebBrand, 'share'>): string {
   const s = brand.share;
   if (!s) return '';
   const image = new URL(s.image.path, s.url).href;
+  // A preview in Arabic names the product in Arabic only (NAMES-AR-WHOLE-1223); the structured data keeps both names, as data.
+  const siteName = s.locale.startsWith('ar') ? (s.alternateName ?? s.name) : s.name;
   const meta = (key: 'name' | 'property', k: string, v: string) => `<meta ${key}="${k}" content="${attr(v)}" />`;
   const ld = {
     '@context': 'https://schema.org',
@@ -31,7 +33,7 @@ export function shareHead(brand: Pick<WebBrand, 'share'>): string {
     meta('name', 'description', s.description),
     `<link rel="canonical" href="${attr(s.url)}" />`,
     meta('property', 'og:type', 'website'),
-    meta('property', 'og:site_name', s.name),
+    meta('property', 'og:site_name', siteName),
     meta('property', 'og:title', s.title),
     meta('property', 'og:description', s.description),
     meta('property', 'og:url', s.url),

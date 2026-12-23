@@ -41,7 +41,7 @@
     "Duplicate taps recorded once",
     "v2 needs its own Meta approval per workspace (the URL button base is the store's own origin); never assumed, falls back to the plain template",
     "Result delivery retried automatically",
-    "No active package: sends, agent and number connect answer 403 plan_required (no free plan, WA-NOFREE-1); a past_due package keeps replies/confirmations up to 7 days"
+    "No active package: sends, agent and number connect answer 403 plan_required (there is no free plan); a past_due package keeps replies/confirmations up to 7 days"
   ],
   "gaps": []
 }

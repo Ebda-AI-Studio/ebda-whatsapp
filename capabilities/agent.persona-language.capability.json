@@ -39,7 +39,7 @@
     "Reply style up to 1000 chars; language Arabic / English / same as customer"
   ],
   "edgeCases": [
-    "Franco-Arabic counts as Arabic (pr 79)"
+    "Franco-Arabic counts as Arabic"
   ],
   "gaps": []
 }

@@ -4,8 +4,8 @@
   "area": "billing",
   "version": 1,
   "versionDate": "2026-11-14",
-  "titleAr": "شحن المحفظة بالكارت",
-  "titleEn": "Top up the wallet by card (Kashier)",
+  "titleAr": "الشحن بالكارت (لسه مش متاح)",
+  "titleEn": "Card top-up (not available yet)",
   "screens": [
     "WalletScreen Top up",
     "view:WalletScreen",
@@ -40,9 +40,9 @@
     ]
   },
   "steps": [
-    "Wallet > Top up, enter EGP",
-    "See card fee added on top; wallet gets the full amount",
-    "Pay on Kashier; balance grows when Kashier confirms by webhook"
+    "Card payment is not available yet: top up by InstaPay transfer under Wallet > Pay with InstaPay",
+    "When card payment opens: Wallet > Top up, the card fee is added on top and the wallet gets the full amount",
+    "The balance grows when the card provider confirms the payment"
   ],
   "edgeCases": [
     "Card top-ups can be off: use InstaPay",
@@ -55,5 +55,5 @@
   "gaps": [
     "No receipt/invoice download for top-ups other than the CSV statement"
   ],
-  "assistantNote": "moves money; the merchant pays on the Kashier page themselves"
+  "assistantNote": "card payment is not available yet: never offer it, send the merchant to InstaPay"
 }

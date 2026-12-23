@@ -41,7 +41,7 @@
     "Plan card shows name, status, end date"
   ],
   "edgeCases": [
-    "No active package: sends, agent and number connect answer 403 plan_required (no free plan, WA-NOFREE-1); a past_due package keeps replies/confirmations up to 7 days",
+    "No active package: sends, agent and number connect answer 403 plan_required (there is no free plan); a past_due package keeps replies/confirmations up to 7 days",
     "Inbox reading, packages and buying remain available without a plan",
     "Operator can assign a package (goodwill/deal)"
   ],

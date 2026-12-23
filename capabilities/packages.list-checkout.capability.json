@@ -5,7 +5,7 @@
   "version": 1,
   "versionDate": "2026-11-14",
   "titleAr": "اشتراك أو تجديد باقة",
-  "titleEn": "Buy or renew a package by card",
+  "titleEn": "Buy or renew a package",
   "screens": [
     "WalletScreen Packages",
     "view:WalletScreen",
@@ -41,7 +41,7 @@
   },
   "steps": [
     "Wallet > Packages; Chat 300 AI replies 690 EGP/mo (2 members), Chat 1,500 AI replies 1,490 (5 members, campaigns, order in chat), Chat 5,000 AI replies 3,490 (15 members, API, priority support); the size is the monthly AI replies; yearly = 9x monthly for 12 months",
-    "Pay on Kashier; package turns on when Kashier confirms",
+    "Pay by InstaPay transfer and upload the receipt; the package turns on when the payment is confirmed (card payment is not available yet)",
     "Runs one month and does NOT auto-renew; reminder a week before"
   ],
   "edgeCases": [
@@ -50,11 +50,11 @@
     "Package purchase switched off per account: not shown",
     "Failed renewal -> past_due (7 days grace then marketing+replies pause)",
     "Deletion pending freezes purchases",
-    "No free plan (WA-NOFREE-1); store-included gives 2 members, no paid features"
+    "There is no free plan; store-included gives 2 members, no paid features"
   ],
   "gaps": [
     "No auto-renewal / saved card",
     "Plan comparison page for pre-sales not in product"
   ],
-  "assistantNote": "money; payment is completed by the merchant on Kashier"
+  "assistantNote": "money; the merchant pays by InstaPay; card payment is not available yet"
 }

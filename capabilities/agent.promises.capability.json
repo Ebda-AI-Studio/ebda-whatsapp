@@ -40,8 +40,8 @@
     "Five switches, all OFF by default; switch on only what you honour"
   ],
   "edgeCases": [
-    "Guard WA-GUARD-PROMISE-1: \"استرجاع\" and \"شحن مجاني\" are treated as promises: a person answers until the flag is on",
-    "pr 79 CHAT-AGENT-2: a declared free-over threshold / return window may be quoted without the flag"
+    "\"استرجاع\" and \"شحن مجاني\" are treated as promises: a person answers until the flag is on",
+    "A declared free-over threshold / return window may be quoted without the flag"
   ],
   "gaps": [
     "Wording of what each flag covers is not in help 07"

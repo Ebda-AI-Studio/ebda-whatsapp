@@ -43,7 +43,7 @@ it('a shared link to the suite page has a preview: description, canonical, Open 
   expect(head).toContain('<link rel="canonical" href="https://wa.ebda.app/" />');
   expect(content('og:url')).toBe('https://wa.ebda.app/');
   expect(content('og:title')).toBe('ابدأ شات');
-  expect(content('og:site_name')).toBe('Ebda Chat');
+  expect(content('og:site_name')).toBe('ابدأ شات');
   expect(content('og:locale')).toBe('ar_EG');
   expect(content('twitter:card')).toBe('summary_large_image');
   // The image is an absolute address on the page's own origin, and the file is there at the size the tags declare.
@@ -182,4 +182,18 @@ it('the Worker serves the shell for exactly the screens the web router knows (SH
   const shell = [...(/SHELL_PATHS = \[([^\]]*)\]/.exec(read('src/index.ts'))?.[1] ?? '').matchAll(/'(\/[a-z]+)'/g)].map((m) => m[1]).sort();
   expect(view.length).toBeGreaterThan(5);
   expect(shell).toEqual(view); // '/' (inbox) is the asset index itself; '/chat/:id' is checked by the Worker test
+});
+
+// NAMES-AR-WHOLE-1223: the two product names were joined here, at build time, where a guard that reads source files never looks.
+it('the built page names each product in one language: the title, and every share tag a preview shows', async () => {
+  const { default: viteConfig } = await import('../web/vite.config');
+  const step = (viteConfig as { plugins: { name?: string; transformIndexHtml?: (h: string) => Promise<string> }[] }).plugins.flat().find((p) => p?.name === 'brand-html');
+  const { BRAND } = await import('../web/brands/ebda/brand');
+  const built = await step!.transformIndexHtml!(readFileSync(join(import.meta.dirname, '..', 'web', 'index.html'), 'utf8'));
+  expect(/<html lang="ar"/.test(built)).toBe(true);
+  const shown = [/<title>([^<]*)<\/title>/.exec(built)?.[1]];
+  for (const m of built.matchAll(/<meta (?:name|property)="(?:description|og:title|og:site_name|og:description|og:image:alt|twitter:title|twitter:description|twitter:image:alt|apple-mobile-web-app-title|application-name)" content="([^"]*)"/g)) shown.push(m[1]);
+  expect(shown.length).toBeGreaterThan(1);
+  expect(shown[0]).toBe(BRAND.productNameAr);
+  for (const text of shown) expect(text).not.toMatch(/[A-Za-z]/);
 });

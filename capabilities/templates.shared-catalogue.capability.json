@@ -39,7 +39,7 @@
     ]
   },
   "steps": [
-    "Platform WABA templates only; marketing refused (WA-SHARED-NOCAMP-1)"
+    "Platform WABA templates only; marketing refused"
   ],
   "edgeCases": [
     "On the shared platform number: marketing templates are refused, templates come from the platform catalogue, wallet pays Meta"

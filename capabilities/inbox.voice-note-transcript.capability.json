@@ -42,7 +42,7 @@
   "edgeCases": [
     "Over 2 minutes or 5 MB or daily cap (60): customer asked to type",
     "Transcription failed: marked not transcribed, listen manually",
-    "Egyptian/code-switch prompt only after pr 79 (marked there)",
+    "Egyptian Arabic mixed with English is understood",
     "AI binding absent: fails closed"
   ],
   "gaps": [

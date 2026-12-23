@@ -1,6 +1,6 @@
 // @repo-guard
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { BARE_AR, BARE_EN } from '../foundation/brand';
@@ -346,4 +346,35 @@ it('"is a payment proof expected" has ONE source: the InstaPay-order query exist
   expect(src.match(/FROM store_orders WHERE wa_id = \? AND payment_method = 'instapay'/g)).toHaveLength(1);
   expect(src).toMatch(/export function proofExpected[\s\S]*?latestInstapayOrder\(host, from\)/);
   expect(src).toMatch(/async function receiveImage[\s\S]*?latestInstapayOrder\(host, i\.from\)/);
+});
+
+// What a customer can read, on a page or in an assistant answer, names no internal thing: a decision id, a pull request, a register row,
+// an agent or a path on someone's machine.
+const INTERNAL = /\b[Rr]uling\b|قرار [A-Z]|\b[A-Z]{2,}(?:-[A-Z]{2,})+-\d+\b|\b(?:PR|pr) #?\d{2,}\b|\b[Rr]ows? \d{3,4}\b|\/Users\/|docs\/rulings|\b(?:Hermes|Codex|Fable|Sonnet)\b/;
+const internal = (text: string) => INTERNAL.test(text);
+const publicRead = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const publicList = (p: string) => readdirSync(new URL(`../${p}`, import.meta.url), { recursive: true, encoding: 'utf8' }).map((f) => `${p}/${f}`);
+const withoutComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+
+it('guides, developer pages and screen texts carry no internal name', () => {
+  const pages = [...publicList('docs/help/ar'), ...publicList('docs/help/en'), ...publicList('docs/site')].filter((f) => /\.mdx?$/.test(f));
+  const screens = publicList('web/src').filter((f) => /\/i18n[^/]*\.ts$/.test(f));
+  expect(pages.length).toBeGreaterThan(40);
+  expect(screens.length).toBeGreaterThan(0);
+  const hits = [...pages.map((f) => [f, publicRead(f)]), ...screens.map((f) => [f, withoutComments(publicRead(f))])]
+    .flatMap(([f, s]) => s!.split('\n').filter(internal).map((l) => `${f}: ${l.slice(0, 120)}`));
+  expect(hits).toEqual([]);
+});
+
+it('the capability words the assistant answers from carry no internal name', () => {
+  const hits = publicList('capabilities').filter((f) => f.endsWith('.capability.json')).flatMap((f) => {
+    const c = JSON.parse(publicRead(f));
+    return [c.titleAr, c.titleEn, c.assistantNote, ...c.steps, ...c.edgeCases].filter((t) => typeof t === 'string' && internal(t)).map((t) => `${f}: ${t}`);
+  });
+  expect(hits).toEqual([]);
+});
+
+it('the guard bites, and passes a sound format name', () => {
+  for (const bad of ['Default (Ruling WA-RECS-1):', 'see pr 79', 'register row 4235', 'قرار WA-RECS-1']) expect(internal(bad), bad).toBe(true);
+  expect(internal('OGG audio with the Opus codec')).toBe(false);
 });

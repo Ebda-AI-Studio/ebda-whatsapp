@@ -42,7 +42,7 @@
   ],
   "edgeCases": [
     "AI credits run out: the agent stops and hands the chat to staff",
-    "No owner alert exists on main (pr 79 adds notifyPhone)",
+    "With an alert number set, the owner also gets a WhatsApp message",
     "Reasons stored as codes: asked, model, no_credits, misconfigured, provider_error, bad_output, no_answer, staff"
   ],
   "gaps": [
