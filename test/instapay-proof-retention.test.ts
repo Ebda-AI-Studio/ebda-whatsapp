@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROOF_RETENTION_MS, purgeInstapayProofs, readProof, signProofLink } from '../src/core/billing/instapay';
-import { dailyBilling } from '../src/index';
+import { PROOF_RETENTION_MS, readProof, signProofLink } from '../src/core/billing/instapay';
+import { purgeInstapayProofs } from './helpers/legal-hold-lifted';
 import { configurePayments } from '../src/core/billing/payments';
 import { configureSessionCheck } from '../src/core/identity/session';
 import { testKashier } from './helpers/kashier';
@@ -60,11 +60,5 @@ describe('InstaPay proof lifecycle (M-096)', () => {
     expect((await purgeInstapayProofs(env, now, { page: 3 })).deleted).toBe(1);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM instapay_requests WHERE id LIKE 'pr-bk-%' AND proof_key IS NOT NULL").first<{ n: number }>())!.n).toBe(0);
   });
-
-  it('the daily pass runs it', async () => {
-    const now = Date.now();
-    const k = await proofRow(W(7), 'pr-daily', 'rejected', now - PROOF_RETENTION_MS - DAY);
-    await dailyBilling(env);
-    expect(await env.MEDIA.get(k)).toBeNull();
-  });
+  // LEGAL-STOP-1223: the daily pass deletes nothing while the legal hold is on (test/legal-hold.test.ts).
 });

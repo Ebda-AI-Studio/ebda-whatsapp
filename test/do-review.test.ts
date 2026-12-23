@@ -2,8 +2,9 @@ import { env, runInDurableObject } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureSessionCheck } from '../src/core/identity/session';
 import { referencedElsewhereSql } from '../src/core/retention';
-import { COOLING_OFF_MS, runOffboarding } from '../src/core/ops/offboarding';
+import { COOLING_OFF_MS } from '../src/core/ops/offboarding';
 import { OP1, apiFor, operatorCall, storeId as W0, useApiKey } from './helpers/api';
+import { runOffboarding } from './helpers/legal-hold-lifted';
 import { exec, own, rows, workspace } from './helpers/workspace';
 
 useApiKey();

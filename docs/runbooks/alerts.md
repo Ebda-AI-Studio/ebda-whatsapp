@@ -39,6 +39,7 @@ A route threw. Find the event in Sentry (search the route and the time); `route`
 
 ### offboarding_failed / offboarding_held / offboarding_backlog (P1)
 A workspace deletion stopped. `GET /api/v1/operator/workspaces/:id/offboarding` shows `stepsDone`, `lastError` (the failing step and the error class, never its text) and `needsSecondApproval`. `held:<reason>` means the run is waiting for a person (retries daily):
+- `legal_hold`: every deletion waits for a legal check (LEGAL-STOP-1223). Nothing to do; never delete by hand.
 - `open_refund` / `open_card_refund` / `payment_in_flight`: money is still open (an open refund, a top-up or order still pending however old, a paid-but-ungranted order, an InstaPay request awaiting proof or review). Settle or reject it; the pass continues.
 - `balance_grew`: the wallet holds more than the write-off the owner or an operator accepted (a credit landed during the cooling-off). Nothing was erased. Either the owner cancels (`DELETE /stores/:id/offboarding`), or an operator tells the merchant the new amount and re-sends the request with `acceptWriteOff: true` (it replaces the stored amount, audited as `write_off_accepted` / `operator_changed`).
 - `suspended_abuse`: the workspace was suspended for abuse and its evidence is kept. Export what the case needs, then release with `POST /operator/workspaces/:id/offboarding/release-hold {reason}` (audited as `abuse_hold_released`).

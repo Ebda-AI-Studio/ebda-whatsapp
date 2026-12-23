@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordAudit } from '../src/core/audit';
 import { AUDIT_RETENTION_YEARS, purgeAuditStatements } from '../src/core/ops/audit-retention';
 import { configureSessionCheck } from '../src/core/identity/session';
-import { runDueOffboardings, pseudonymFor } from '../src/core/ops/offboarding';
+import { pseudonymFor } from '../src/core/ops/offboarding';
 import { OP1, apiFor, operatorCall, storeId as W0, useApiKey } from './helpers/api';
+import { runDueOffboardings } from './helpers/legal-hold-lifted';
 import { openChat, own } from './helpers/workspace';
 
 useApiKey();

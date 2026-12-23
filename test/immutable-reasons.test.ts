@@ -44,7 +44,7 @@ describe('AUDIT-REASONS-1, the whole class: no append-only table holds an operat
     const w2 = W0(3301);
     await own(w2);
     await operatorCall(OP1, 'POST', `/workspaces/${w2}/suspend`, { reason: R('abuse report') });
-    const { runOffboarding } = await import('../src/core/ops/offboarding');
+    const { runOffboarding } = await import('./helpers/legal-hold-lifted');
     await operatorCall(OP1, 'POST', `/workspaces/${w2}/offboarding`, { reason: R('legal'), immediate: true });
     await operatorCall('22222222-2222-4222-8222-222222222222', 'POST', `/workspaces/${w2}/offboarding/release-hold`, { reason: R('release') });
     expect(await runOffboarding(env, w2, Date.now() + 1000)).toBe('done');

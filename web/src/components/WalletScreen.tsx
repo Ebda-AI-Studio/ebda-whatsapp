@@ -706,7 +706,7 @@ function OffboardingCard({ t, lang, api, balanceMinor }: { t: Strings; lang: Lan
   };
   const cancel = async () => {
     setBusy(true); setMsg(null);
-    try { await api.cancelOffboarding(); setView({ state: 'cancelled' }); } catch { setMsg(t.offError); void api.offboarding().then(setView, () => undefined); } finally { setBusy(false); }
+    try { await api.cancelOffboarding(); setView((v) => ({ state: 'cancelled', legalHold: v.legalHold })); } catch { setMsg(t.offError); void api.offboarding().then(setView, () => undefined); } finally { setBusy(false); }
   };
 
   const waiting = view.state === 'pending';
@@ -716,24 +716,26 @@ function OffboardingCard({ t, lang, api, balanceMinor }: { t: Strings; lang: Lan
       <h2 id="off-title">{t.offTitle}</h2>
       {waiting && !ours && (
         <>
-          <p>{t.offPending(dateTime(view.executeAfter ?? 0, lang))}</p>
+          <p>{view.legalHold ? t.offLegalHold : t.offPending(dateTime(view.executeAfter ?? 0, lang))}</p>
+          {view.legalHold && <p>{t.offLegalHoldPay}</p>}
           {(view.writeOffMinor ?? 0) > 0 && <p className="muted">{t.offWriteOff(money(view.writeOffMinor!))}</p>}
           <div className="settings-actions"><button type="button" className="btn" disabled={busy} onClick={() => void cancel()}>{t.offCancel}</button></div>
         </>
       )}
       {ours && (
         <>
-          <p>{t.offPending(dateTime(view.executeAfter ?? 0, lang))}</p>
+          <p>{view.legalHold ? t.offLegalHold : t.offPending(dateTime(view.executeAfter ?? 0, lang))}</p>
           <p role="note">{t.offOperator(BRAND.supportEmail ?? t.wSupport)}</p>
         </>
       )}
-      {view.state === 'running' && <p>{t.offRunning}</p>}
+      {view.state === 'running' && <p>{view.legalHold ? t.offLegalHoldRunning : t.offRunning}</p>}
       {(view.state === 'none' || view.state === 'cancelled') && !asking && (
         <div className="settings-actions"><button type="button" className="btn" onClick={() => setAsking(true)}>{t.offAsk}</button></div>
       )}
       {(view.state === 'none' || view.state === 'cancelled') && asking && (
         <>
           <p>{t.offWhat}</p>
+          {view.legalHold && <p role="note"><b>{t.offLegalHoldAsk}</b></p>}
           {balanceMinor > 0 && (
             <>
               <p><b>{t.offBalance(money(balanceMinor))}</b></p>

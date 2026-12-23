@@ -4,6 +4,7 @@ import { parkedPrefix } from '../shared/shared-number';
 import { pseudonymiseAuditActors } from './audit-retention';
 import { adjustmentThreshold } from '../billing/operator';
 import { DRAIN_MAX_BATCHES, drainKeyset } from '../billing/drain';
+import { LEGAL_HOLD, legallyHeld, type LegalHoldSeam } from './legal-hold';
 
 /**
  * Workspace deletion (OFFBOARD-1, B2). An owner or an operator asks; after a cooling-off window (14 days, an operator may skip it with a reason) a
@@ -64,6 +65,8 @@ export type OffboardingStatus = {
   requestedAt: number; executeAfter: number; writeOffMinor: number; stepsDone: string[]; attempts: number; lastError: string | null; finishedAt: number | null;
   /** OFFBOARD-2ND-APPROVER-1: an immediate deletion with a write-off at or above the InstaPay two-approval threshold waits for a second operator. True until one approved THIS request. */
   needsSecondApproval: boolean;
+  /** LEGAL-STOP-1223: deletions wait for a legal check; the screens say so from the moment of the request, not only once it is due. */
+  legalHold: boolean;
 };
 type Row = {
   workspace_id: string; state: OffboardingStatus['state']; requested_by: string; requested_role: 'owner' | 'operator'; reason: string | null; requested_at: number; execute_after: number;
@@ -72,6 +75,7 @@ type Row = {
 const dto = (r: Row, needsSecondApproval = false): OffboardingStatus => ({
   workspaceId: r.workspace_id, state: r.state, requestedBy: r.requested_by, requestedRole: r.requested_role, reason: r.reason, requestedAt: r.requested_at, executeAfter: r.execute_after,
   writeOffMinor: r.write_off_minor, stepsDone: r.steps_done ? r.steps_done.split(',') : [], attempts: r.attempts, lastError: r.last_error, finishedAt: r.finished_at, needsSecondApproval,
+  legalHold: LEGAL_HOLD && r.state !== 'done',
 });
 const stub = (env: Env, ws: string) => env.WORKSPACE_DO.get(env.WORKSPACE_DO.idFromName(ws));
 /**
@@ -280,8 +284,10 @@ async function moneyHold(env: Env, ws: string): Promise<string | null> {
   return null;
 }
 
-/** Before anything is touched: money in flight, an abuse suspension nobody released, a missing second approval. */
-async function startHold(env: Env, row: Row): Promise<string | null> {
+/** Before anything is touched: the legal hold, and for a run that has not started yet money in flight, an abuse suspension nobody released, a missing second approval. */
+async function startHold(env: Env, row: Row, started: boolean, seam: LegalHoldSeam): Promise<string | null> {
+  if (legallyHeld(seam)) return 'legal_hold'; // first, and also for a run that already did some steps: it must not go on to the wipe
+  if (started) return null;
   const ws = row.workspace_id;
   const money = await moneyHold(env, ws);
   if (money) return money;
@@ -384,7 +390,7 @@ async function runStep(env: Env, ws: string, step: Step, pseudo: string, now: nu
 }
 
 /** Test seams: a pause between reading the row and claiming it, and before each destructive step. Production passes none. */
-export type RunHooks = { afterRead?: () => Promise<void>; beforeStep?: (step: Step) => Promise<void> };
+export type RunHooks = LegalHoldSeam & { afterRead?: () => Promise<void>; beforeStep?: (step: Step) => Promise<void> };
 
 /** Runs (or resumes) one workspace's deletion. Never throws. */
 export async function runOffboarding(env: Env, ws: string, now = Date.now(), hooks: RunHooks = {}): Promise<'done' | 'failed' | 'held' | 'unfinished' | 'skipped'> {
@@ -398,10 +404,8 @@ export async function runOffboarding(env: Env, ws: string, now = Date.now(), hoo
     if (first) alert('offboarding_held', { workspace: ws, reason });
     return 'held';
   };
-  if (done.size === 0) {
-    const held = await startHold(env, row);
-    if (held) return hold(held);
-  }
+  const held = await startHold(env, row, done.size > 0, hooks);
+  if (held) return hold(held);
   if (!done.has('wipe_do')) {
     const grew = await balanceHold(env, row, now);
     if (grew) return hold(grew);
@@ -461,7 +465,7 @@ export const OFFBOARD_PAGE = 20;
  * The daily pass (and the operator's "run now"): every due or interrupted deletion, one at a time, paged by KEYSET (execute_after, workspace_id) so held rows
  * can never starve a later one (the M-178 class). A pass that stops with due rows left raises `offboarding_backlog` (P1).
  */
-export async function runDueOffboardings(env: Env, now = Date.now(), opts: { pageSize?: number; maxBatches?: number } = {}): Promise<{ processed: number; failed: number; held: number }> {
+export async function runDueOffboardings(env: Env, now = Date.now(), opts: LegalHoldSeam & { pageSize?: number; maxBatches?: number } = {}): Promise<{ processed: number; failed: number; held: number }> {
   const out = { processed: 0, failed: 0, held: 0 };
   const pageSize = opts.pageSize ?? OFFBOARD_PAGE;
   const { capped } = await drainKeyset<{ workspace_id: string; execute_after: number }, { at: number; ws: string }>({
@@ -472,7 +476,7 @@ export async function runDueOffboardings(env: Env, now = Date.now(), opts: { pag
     ).bind(now, after?.at ?? null, after?.ws ?? '', pageSize).all<{ workspace_id: string; execute_after: number }>()).results,
     cursorOf: (r) => ({ at: r.execute_after, ws: r.workspace_id }),
     handle: async (r) => {
-      const res = await runOffboarding(env, r.workspace_id, now);
+      const res = await runOffboarding(env, r.workspace_id, now, { liftLegalHoldInTest: opts.liftLegalHoldInTest });
       if (res === 'done') out.processed++;
       else if (res === 'failed' || res === 'unfinished') out.failed++;
       else if (res === 'held') out.held++;

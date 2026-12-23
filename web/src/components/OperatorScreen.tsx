@@ -593,7 +593,9 @@ function OffboardingOpPanel({ t, lang, api }: PanelProps) {
         {st && (
           <div aria-live="polite">
             <p><span className="flag" data-ok={st.state !== 'running'}>{t.offOpState[st.state] ?? st.state}</span> <span className="muted">{st.requestedRole === 'operator' ? t.opBy(st.requestedBy) : st.requestedBy}</span></p>
-            {st.state === 'pending' && <p>{t.offPending(dateTime(st.executeAfter, lang))}</p>}
+            {st.legalHold && (st.state === 'pending' || st.state === 'running')
+              ? <p role="note">{st.state === 'running' ? t.offLegalHoldRunning : t.offLegalHold}</p>
+              : st.state === 'pending' && <p>{t.offPending(dateTime(st.executeAfter, lang))}</p>}
             {st.writeOffMinor > 0 && <p className="muted">{t.offWriteOff(money(st.writeOffMinor))}</p>}
             {st.stepsDone.length > 0 && <p className="muted"><b>{t.offOpSteps}:</b> <bdi dir="ltr">{st.stepsDone.join(', ')}</bdi></p>}
             {st.needsSecondApproval && <p className="error-text" role="note">{t.offOpApproval}</p>}
