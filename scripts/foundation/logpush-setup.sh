@@ -15,7 +15,15 @@
 #                                                  writes with it; it is also the read key for verifying objects).
 # Usage: bash logpush-setup.sh   (vendored as scripts/foundation/logpush-setup.sh; sources the logpush env file when present; override with
 #        EBDA_LOGPUSH_ENV; set CF_API_TOKEN beforehand to use another token)
+#        bash logpush-setup.sh --clean=preview|attach|detach   ONLY the rewriting step (logpush-clean.mjs beside this file): stored records
+#        without request headers and query strings. OFF unless named: a plain run never attaches it, and never undoes it once attached.
 set -euo pipefail
+CLEAN=""
+case "${1:-}" in
+  "") ;;
+  --clean=preview|--clean=attach|--clean=detach) CLEAN="${1#--clean=}" ;;
+  *) echo "logpush-setup: unknown argument '$1' (none, or --clean=preview|attach|detach)" >&2; exit 2 ;;
+esac
 ENVF="${EBDA_LOGPUSH_ENV:-$HOME/.claude/.ebda-logpush-env}"
 # shellcheck source=/dev/null
 if [ -z "${CF_API_TOKEN:-}" ] && [ -f "$ENVF" ]; then set -a; . "$ENVF"; set +a; fi
@@ -33,6 +41,12 @@ ok() { python3 -c 'import sys,json; d=json.load(sys.stdin); sys.exit(0 if d.get(
 WORKERS='["ebda-api","ebda-web","ebda-admin","ebda-marketing","ebda-orders","ebda-accounts","ebda-help","ebda-docs","ebda-status","ebda-wa","ebda-os-brain"]'
 # CPUTimeMs + WallTimeMs (+ Entrypoint, EventType) give the reader (ebda-foundation os/ops/ebda-logs.mjs) p50/p95 per Worker; a job without them is updated.
 FIELDS='["Event","EventTimestampMs","Outcome","Exceptions","Logs","ScriptName","ScriptVersion","DispatchNamespace","CPUTimeMs","WallTimeMs","Entrypoint","EventType"]'
+
+if [ -n "$CLEAN" ]; then
+  echo "Logpush job ebda-workers-trace: $CLEAN the rewriting step"
+  CF_API_TOKEN="$CF_API_TOKEN" ACC="$ACC" WORKERS="$WORKERS" FIELDS="$FIELDS" node "$(dirname "$0")/logpush-clean.mjs" "$CLEAN"
+  exit 0
+fi
 
 # r2_state <bucket> <rule-id> <prefix> <maxAgeSeconds> -> prints one of: match | nomatch | nobucket | noauth
 r2_state() {
@@ -79,7 +93,11 @@ FILTER="$(python3 -c 'import json,sys; print(json.dumps({"where":{"key":"ScriptN
 JOB="$(call "$API/logpush/jobs" | python3 -c 'import sys,json; d=json.load(sys.stdin); j=[x for x in (d.get("result") or []) if x.get("name")=="ebda-workers-trace"]; print(json.dumps(j[0]) if j else "")')"
 if [ -n "$JOB" ]; then
   ID="$(echo "$JOB" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')"
-  if echo "$JOB" | python3 -c 'import sys,json; j=json.load(sys.stdin); want=set(json.loads(sys.argv[1])); got=set(((json.loads(j.get("filter") or "{}").get("where") or {}).get("value")) or []); f=set((j.get("output_options") or {}).get("field_names") or []); sys.exit(0 if want==got and set(json.loads(sys.argv[2]))==f and j.get("enabled") else 1)' "$WORKERS" "$FIELDS"; then
+  # A job has a filter OR a transformer: writing the filter here would be refused, or would undo the rewriting step.
+  TID="$(echo "$JOB" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("transformer_id") or "")')"
+  if [ -n "$TID" ]; then
+    echo "  job $ID has transformer $TID attached (Workers and fields live in its SQL): not touched; run --clean=attach after changing either list"
+  elif echo "$JOB" | python3 -c 'import sys,json; j=json.load(sys.stdin); want=set(json.loads(sys.argv[1])); got=set(((json.loads(j.get("filter") or "{}").get("where") or {}).get("value")) or []); f=set((j.get("output_options") or {}).get("field_names") or []); sys.exit(0 if want==got and set(json.loads(sys.argv[2]))==f and j.get("enabled") else 1)' "$WORKERS" "$FIELDS"; then
     echo "  job $ID already ships exactly these Workers and fields and is enabled: skipped"
   else
     call -X PUT "$API/logpush/jobs/$ID" -d "$(python3 -c 'import json,sys; j=json.loads(sys.argv[3]); oo=dict(j.get("output_options") or {}); oo["field_names"]=json.loads(sys.argv[2]); print(json.dumps({"enabled":True,"filter":sys.argv[1],"output_options":oo}))' "$FILTER" "$FIELDS" "$JOB")" | ok

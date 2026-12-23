@@ -2,8 +2,8 @@
 title: Ebda Chat Data Processing Agreement
 slug: whatsapp-dpa
 lang: en
-updated: 2026-12-07
-version: 1.3
+updated: 2026-12-23
+version: 1.4
 ---
 
 Arabic version prevails.
@@ -62,7 +62,7 @@ Data may be processed outside Egypt, because the hosting provider runs a global 
 
 ## 10. Deletion or return
 
-Within 30 days after the end of the Service, the Processor deletes the Controller's data or returns it on request. Backups expire within 30 days. The Processor keeps only what the law requires it to keep, for example financial records, and these do not contain customers' phone numbers or names.
+Within 30 days after the end of the Service, the Processor deletes the Controller's data or returns it on request. Backups expire after about 30 days. The Processor keeps only what the law requires it to keep, for example financial records, and these do not contain customers' phone numbers or names.
 
 ## 11. Audit and information
 
