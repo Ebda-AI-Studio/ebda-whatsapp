@@ -166,9 +166,9 @@ export function WalletScreen({ t, lang, source, api, now, go = (u) => window.loc
             onStarted={(p) => { writePending(p); setPending(p); setTopupNote('waiting'); }} cardOnly={cardOnly} />
         )}
         {owner && <CreditPacksCard t={t} lang={lang} api={api} now={now} go={go} onCredited={() => void api.wallet().then(setWallet, () => undefined)} />}
-        {owner && <YearlyRefundCard t={t} lang={lang} api={api} />}
+        {owner && <YearlyRefundCard t={t} lang={lang} api={api} cardOn={wallet.cardCheckout !== false} />}
         {owner && wallet.cardCheckout !== false && <PackagesCard t={t} lang={lang} api={api} go={go} now={now} onActivated={() => void api.wallet().then(setWallet, () => undefined)} />}
-        {owner && <InstapayCard t={t} lang={lang} api={api} />}
+        {owner && <InstapayCard t={t} lang={lang} api={api} cardOn={wallet.cardCheckout !== false} />}
         <DigestCard t={t} lang={lang} api={api} owner={owner} />
         {canSeeStatement && <StatementCard t={t} lang={lang} api={api} now={now} />}
         {owner && <RefundCard t={t} lang={lang} api={api} />}
@@ -497,7 +497,7 @@ const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 /** Pay a package or a top-up by InstaPay transfer (owner). Hidden while the server has it off (404). The server owns the amount; the proof is checked again there. */
-function InstapayCard({ t, lang, api }: { t: Strings; lang: Lang; api: WalletApi }) {
+function InstapayCard({ t, lang, api, cardOn }: { t: Strings; lang: Lang; api: WalletApi; cardOn: boolean }) {
   const [view, setView] = useState<InstapayView | 'loading' | 'off' | 'error'>('loading');
   const [packages, setPackages] = useState<PackageDto[]>([]);
   const [kind, setKind] = useState<'package' | 'topup'>('package');
@@ -596,10 +596,10 @@ function InstapayCard({ t, lang, api }: { t: Strings; lang: Lang; api: WalletApi
       {msg && <p role={msg.kind === 'alert' ? 'alert' : 'status'} className={msg.kind === 'alert' ? 'error-text' : 'wallet-ok'}>{msg.text}</p>}
       {view.revert && Date.now() < view.revert.graceUntil && (
         <div role="alert" className="error-text" data-testid="ip-revert-banner">
-          <p>{t.wIpAuto.revertBanner(dateTime(view.revert.graceUntil, lang))}</p>
+          <p>{t.wIpAuto.revertBanner(dateTime(view.revert.graceUntil, lang), cardOn)}</p>
           <div className="campaign-actions">
             <button type="button" className="btn primary" onClick={() => setKind(view.revert!.kind)}>{t.wIpAuto.upload}</button>
-            <a className="btn" href="#w-topup-title">{t.wIpAuto.card}</a>
+            {cardOn && <a className="btn" href="#w-topup-title">{t.wIpAuto.card}</a>}
           </div>
         </div>
       )}
