@@ -28,7 +28,8 @@ export default defineConfig({
       async transformIndexHtml(html) {
         const { BRAND } = (await import(join(brandDir, 'brand.ts'))) as { BRAND: WebBrand };
         return html
-          .replaceAll('%PRODUCT_NAME%', BRAND.productNameAr ? `${BRAND.productNameAr} | ${BRAND.productName}` : BRAND.productName)
+          // The built page is Arabic (web/index.html), so its title is the Arabic name alone; the app renames the tab when the language changes.
+          .replaceAll('%PRODUCT_NAME%', BRAND.productNameAr ?? BRAND.productName)
           .replace('%APPLE_TOUCH%', BRAND.appleTouchIcon ? `<link rel="apple-touch-icon" href="${BRAND.appleTouchIcon}" />` : '')
           // A function, so a `$` in the copy is never read as a replacement pattern.
           .replace('%SHARE_HEAD%', () => shareHead(BRAND));

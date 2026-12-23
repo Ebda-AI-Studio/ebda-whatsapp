@@ -54,3 +54,15 @@ it.each(['en', 'ar'] as const)('the %s wallet guide promises refunds by bank tra
 it.each(['en', 'ar'] as const)('the %s wallet guide says card payment is not available yet', (lang) => {
   expect(read(lang, '09-wallet-top-ups-and-refunds.md')).toContain(NO_CARD[lang]);
 });
+
+// The assistant answers from the capability entries too (their titles, steps and notes), not only from the guides.
+it('no capability entry offers a card payment to the assistant', () => {
+  const offers = /kashier|كاشير|by card|card page|بالكارت|بالبطاقة/i;
+  const saysClosed = /not available yet|مش متاح/i;
+  for (const f of readdirSync('capabilities').filter((n) => n.endsWith('.capability.json'))) {
+    const c = JSON.parse(readFileSync(`capabilities/${f}`, 'utf8'));
+    for (const text of [c.titleAr, c.titleEn, c.assistantNote, ...c.steps, ...c.edgeCases, ...c.gaps]) {
+      if (typeof text === 'string' && !saysClosed.test(text)) expect(text, f).not.toMatch(offers);
+    }
+  }
+});

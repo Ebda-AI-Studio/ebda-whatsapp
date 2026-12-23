@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BRAND } from '@brand';
 import { STRINGS } from '../i18n';
+import { useProductTitle } from '../lib/format';
 
 /**
  * The brand's own sign-in entry. The credential form lives in the shared accounts flow, so this page never takes a password: it says which
@@ -12,6 +13,7 @@ export function SignInGate({ kind, onContinue }: { kind: 'signedOut' | 'unreacha
   useEffect(() => { btn.current?.focus(); }, []);
   // One language at a time, Arabic first; English is a toggle, never a second line under every Arabic one (UI audit #13 / foundation auth rule).
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
+  useProductTitle(lang);
   const t = STRINGS[lang];
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const lock = BRAND.gate;

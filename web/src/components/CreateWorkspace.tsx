@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BRAND } from '@brand';
 import { CREATE_WS } from '../i18n-workspace';
+import { useProductTitle } from '../lib/format';
 import type { AcceptResult, CreateResult, MyInvitation } from '../data/workspaces';
 
 /**
@@ -15,6 +16,7 @@ export function CreateWorkspace({ needsInvite, onCreate, onDone, onSignOut }: {
   onSignOut?: () => void;
 }) {
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
+  useProductTitle(lang);
   const c = CREATE_WS[lang];
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -80,6 +82,7 @@ export function CreateWorkspace({ needsInvite, onCreate, onDone, onSignOut }: {
 /** Invite-only is closed and the person has no workspace: say so plainly, with the way back (sign out / another account) and a retry, never a bare text line. */
 export function NoWorkspaceYet({ failed, onRetry, onSignOut }: { failed: boolean; onRetry: () => void; onSignOut?: () => void }) {
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
+  useProductTitle(lang);
   const c = CREATE_WS[lang];
   return (
     <main className="gate" lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
@@ -113,6 +116,7 @@ export function Invitations({ items, onAccept, onAccepted, onCreate, onSignOut }
   onSignOut?: () => void;
 }) {
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
+  useProductTitle(lang);
   const c = CREATE_WS[lang];
   const [list, setList] = useState(items);
   const [busy, setBusy] = useState<string | null>(null);

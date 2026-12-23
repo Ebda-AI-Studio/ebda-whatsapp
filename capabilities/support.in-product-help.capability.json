@@ -42,7 +42,7 @@
     "A brand with no support address shows no line (the Store brand has one)"
   ],
   "gaps": [
-    "Email only: there is no in-app support form or ticket list (Ruling WA-SUPPORT-1: one mailbox, one thread per problem)"
+    "Email only: there is no in-app support form or ticket list (one mailbox, one thread per problem)"
   ],
   "assistantNote": "Give the support address and the checklist; never promise a reply time or ask for a password, token, card or full customer number"
 }

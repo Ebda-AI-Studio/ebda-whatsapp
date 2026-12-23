@@ -32,7 +32,7 @@
   "steps": [
     "In-app banners: renewal due (a week before), low wallet, debt, InstaPay rejected, number quality, removed-app notice",
     "Weekly summary in Wallet",
-    "pr 79: WhatsApp alert for handoffs"
+    "WhatsApp alert for handoffs"
   ],
   "edgeCases": [
     "No e-mail, no web push to merchants from this repo"
