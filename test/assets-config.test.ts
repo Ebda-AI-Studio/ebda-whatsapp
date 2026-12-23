@@ -42,7 +42,7 @@ it('a shared link to the suite page has a preview: description, canonical, Open 
   expect((content('description') ?? '').length).toBeLessThanOrEqual(200);
   expect(head).toContain('<link rel="canonical" href="https://wa.ebda.app/" />');
   expect(content('og:url')).toBe('https://wa.ebda.app/');
-  expect(content('og:title')).toBe('ابدأ شات | Ebda Chat');
+  expect(content('og:title')).toBe('ابدأ شات');
   expect(content('og:site_name')).toBe('Ebda Chat');
   expect(content('og:locale')).toBe('ar_EG');
   expect(content('twitter:card')).toBe('summary_large_image');
