@@ -32,8 +32,8 @@ export const ERASURE_TARGETS: readonly ErasureTarget[] = [
 
 /** Tables that carry one of those columns but are NOT the customer's data, or are cleaned by dedicated code. The reason is the documentation. */
 export const ERASURE_EXEMPT: Readonly<Record<string, string>> = {
-  billable_sends: 'the billing record of a send (wamid, category, price): money records stay when a contact is erased (WA-REFUND-1); it holds no phone number',
-  wallet_ledger: 'the wallet ledger (refs, amounts): money records stay; a ref can name a wamid but never a person',
+  billable_sends: 'the billing record of a send (wamid, category, price): money records stay when a contact is erased (WA-REFUND-1, LEGAL-RETENTION-1223)',
+  wallet_ledger: 'the wallet ledger (refs, amounts): money records stay when a contact is erased (LEGAL-RETENTION-1223)',
   store_orders_after_erase: 'order ids and buyer keys of orders that arrived AFTER an erasure, to tell the Store; no phone number',
 };
 
