@@ -1,7 +1,7 @@
 {
   "name": "@ebda/foundation",
-  "version": "0.4.27",
-  "foundationCommit": "1ca7a23197b9320d3477fdfe95bc738c4fe9c633",
+  "version": "0.4.29",
+  "foundationCommit": "a61c7052bc77f459e2a3726d2932f208d716a447",
   "private": true,
   "license": "UNLICENSED",
   "exports": {
@@ -11,6 +11,7 @@
     "./capability": "./capability.ts",
     "./capability-coverage": "./capability-coverage.ts",
     "./capability-registry": "./capability-registry.ts",
+    "./cf-cost": "./cf-cost.ts",
     "./change": "./change.ts",
     "./components.css": "./components.css",
     "./contracts/wa-v1": "./contracts/wa-v1.ts",
@@ -28,6 +29,7 @@
     "./instapay-digest": "./instapay-digest.ts",
     "./instapay-extract": "./instapay-extract.ts",
     "./instapay-state": "./instapay-state.ts",
+    "./loading": "./loading.ts",
     "./marketing": "./marketing.ts",
     "./observe": "./observe/index.ts",
     "./product-panel": "./product-panel.ts",

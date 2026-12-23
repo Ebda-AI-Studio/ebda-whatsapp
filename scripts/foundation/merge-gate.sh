@@ -313,11 +313,30 @@ retrigger_ci() { # retrigger_ci <verdict>
   [ "$retriggered" = 0 ] && [ "$dry" = 0 ] && [ -n "$repo" ] || return 0
   [ -n "$noci_since" ] || noci_since=$SECONDS
   [ $((SECONDS - noci_since)) -ge $((${MERGE_GATE_NOCI_MIN:-10} * 60)) ] || return 0
+  close_reopen
+}
+# The one repair of a gate run. It only makes GitHub start the workflows again: it marks no check and merges nothing.
+close_reopen() {
   retriggered=1
   echo "merge-gate: no CI run for head ${sha:0:9} of PR $pr: closing and reopening it once to start the workflows"
   gh pr close "$pr" --repo "$repo" || return 0
   for _ in 1 2 3 4 5; do gh pr reopen "$pr" --repo "$repo" && return 0; sleep "${MERGE_GATE_MQ_SLEEP:-3}"; done
   echo "merge-gate: PR $pr was CLOSED and could not be reopened; run: gh pr reopen $pr --repo $repo" >&2; exit 2
+}
+# A head with no `pull_request` run of the CI workflow never gets its required checks, so a gate that is still waiting closes and
+# reopens the PR once to start the run, and if there is still none it stops with that reason instead of waiting out --max-wait-min
+# (a manual workflow_dispatch run is not such a run; a head whose required checks are all green is not looked at here). The clock starts at the first poll that sees it and no other kind of wait resets it. A repo
+# without that workflow, an unknown workflows dir or an unreadable run list keeps waiting.
+noci_first=""
+no_pr_ci() { # 0 = stop
+  local wf="${MERGE_GATE_CI_WORKFLOW:-CI}" count
+  # no --workflows and no derived list: this checkout's workflows may belong to another repo than --repo
+  [ -n "$wfdir" ] && grep -qsix "name: $wf" "$wfdir"/*.y*ml || return 1
+  count="$(canon_run MERGE_GATE_CI_RUNS_CMD bounded gh api "repos/$repo/actions/runs?head_sha=$sha&event=pull_request&per_page=100" \
+    --jq "[.workflow_runs[] | select((.name | ascii_downcase) == (\"$wf\" | ascii_downcase))] | length" 2>/dev/null)" || return 1
+  [ "$count" = 0 ] || return 1
+  [ -n "$noci_first" ] || noci_first=$SECONDS
+  [ $((SECONDS - noci_first)) -ge "${MERGE_GATE_NOCI_GRACE_S:-180}" ]
 }
 deadline=$((SECONDS + ${MERGE_GATE_MAX_WAIT_S:-$((maxmin * 60))})); streak=0; sha=""; ticks=0
 while :; do
@@ -338,7 +357,20 @@ while :; do
           merge_pr squash; exit $?
         fi ;;
     refuse:*) echo "merge-gate: REFUSED PR $pr: ${v#refuse:}" >&2; exit 1 ;;
-    *) streak=0; echo "merge-gate: waiting (${v#wait:})"; retrigger_ci "$v" ;;
+    *) streak=0
+       if [ -n "$sha" ] && no_pr_ci; then
+         next="close and reopen it (gh pr close $pr --repo $repo; gh pr reopen $pr --repo $repo)"
+         [ "$retriggered" = 0 ] || next="closing and reopening it did not start one: check the CI workflow"
+         # a conflicting PR gets no pull_request run at all: reopening cannot start one
+         [ "$(jq -r '.mergeable // empty' <<<"$json" 2>/dev/null)" != CONFLICTING ] || next="merge conflict: resolve it"
+         if [ "$retriggered" = 0 ] && [ "$dry" = 0 ] && [ -n "$repo" ] && [ "$next" != "merge conflict: resolve it" ]; then
+           close_reopen; noci_first=""   # the new run gets its own grace
+         else
+           echo "merge-gate: REFUSED PR $pr: no pull_request CI run on this head ${sha:0:9}; $next, then run the gate again" >&2; exit 1
+         fi
+       else
+         echo "merge-gate: waiting (${v#wait:})"; retrigger_ci "$v"
+       fi ;;
   esac
   # MERGE_GATE_MAX_TICKS bounds the loop by poll COUNT (test seam). $SECONDS is whole seconds, so a 1-2 s wall-clock budget is
   # exceeded whenever a poll straddles a second boundary (CI flake, #23); a poll count does not depend on host load or the clock.
