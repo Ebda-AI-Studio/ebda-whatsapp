@@ -4,7 +4,7 @@
   "area": "access",
   "version": 1,
   "versionDate": "2026-11-14",
-  "titleAr": "فتح مساحة عمل Chat من غير متجر",
+  "titleAr": "فتح مساحة عمل ابدأ شات من غير متجر",
   "titleEn": "Create an Ebda Chat workspace without a Store",
   "screens": [
     "view:NoWorkspace",
@@ -30,8 +30,8 @@
   "helpArticle": "whatsapp/start-chat-without-a-store",
   "questions": {
     "ar": [
-      "ازاي افتح Ebda Chat من غير متجر؟",
-      "ازاي اعمل مساحة عمل Chat بحسابي؟",
+      "ازاي افتح ابدأ شات من غير متجر؟",
+      "ازاي اعمل مساحة عمل ابدأ شات بحسابي؟",
       "عايز اعمل مساحة عمل جديدة"
     ],
     "en": [

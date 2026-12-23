@@ -15,4 +15,4 @@ You do not need a store to use Ebda Chat. You can open a workspace of your own: 
 ## Good to know
 - Each person owns one workspace.
 - Your team, seats and packages work here as in any Ebda Chat workspace: invite teammates from **Team**, and buy a Chat package or top up the wallet from **Wallet**.
-- The first InstaPay payment of a new workspace is confirmed by a person, so it can take up to one business day. Card payments are confirmed straight away.
+- The first InstaPay payment of a new workspace is confirmed by a person, so it can take up to one business day.

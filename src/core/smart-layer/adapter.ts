@@ -19,7 +19,8 @@ import type { RegistryView } from '../../../foundation/smart-layer/types';
 import explainJson from '../../../assistant/explain.generated.json';
 import { accountReadTools, accountWriteTools } from './tools/account.tools';
 import { botTools } from './tools/bot.tools';
-import { explainTools, type ExplainData } from './tools/explain.tools';
+import { EXPLAIN_IDS, explainTools, type ExplainData } from './tools/explain.tools';
+import { cardCheckoutReady } from '../billing/payments';
 import { campaignTools } from './tools/campaigns.tools';
 import { withKeywords } from './tools/keywords';
 import { toolsForWorkspace } from './store-tools';
@@ -69,7 +70,7 @@ export function chatAdapter(d: ChatAdapterDeps): SmartLayerAdapter {
   };
   const tools: ToolSpec[] = [
     ...[...readTools({ callApi: d.callApi, helpSearch: searchHelp, registry: d.registry, assistantCapability: d.assistantCapability }),
-    ...inboxTools(kit), ...contactTools(kit), ...segmentTools(kit), ...botTools(kit), ...campaignTools(kit), ...templateTools(kit), ...inboxReadTools(kit), ...contactReadTools(kit), ...accountReadTools(kit), ...accountWriteTools(kit), ...storeTools(kit), ...explainTools(explainJson as unknown as ExplainData)].map(withKeywords),
+    ...inboxTools(kit), ...contactTools(kit), ...segmentTools(kit), ...botTools(kit), ...campaignTools(kit), ...templateTools(kit), ...inboxReadTools(kit), ...contactReadTools(kit), ...accountReadTools(kit), ...accountWriteTools(kit), ...storeTools(kit), ...explainTools(explainJson as unknown as ExplainData, EXPLAIN_IDS, cardCheckoutReady(d.env))].map(withKeywords),
   ];
   return {
     product: 'chat',

@@ -27,15 +27,22 @@ export const EXPLAIN_IDS: readonly string[] = [
 
 export const explainToolName = (id: string): string => id.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '').toLowerCase();
 
-export function explainTools(data: ExplainData, ids: readonly string[] = EXPLAIN_IDS): ToolSpec[] {
+/** Said only while card payment is on (CARD-OFF-WORDS-1223): the registry text itself never offers the card. */
+const CARD_ON_STEPS: Record<string, string> = {
+  'wallet.instapay-auto-confirm': 'Card payment is on: within the same 48 hours the owner can pay by card instead of uploading a receipt',
+};
+
+export function explainTools(data: ExplainData, ids: readonly string[] = EXPLAIN_IDS, cardOn = false): ToolSpec[] {
   const none = z.object({}).strict();
   return ids.flatMap((id): ToolSpec[] => {
     const e = data[id];
     if (!e) return [];
+    const extra = cardOn ? CARD_ON_STEPS[id] : undefined;
+    const steps = extra ? [...e.steps, extra] : e.steps;
     return [{
       name: explainToolName(id), capabilityId: id, policy: 'free', undo: 'none', resultTrust: 'typed-source', args: none, jsonSchema: schemaOf(none),
       description: `Explains how "${e.titleEn}" works in the product: the rules, the limits and what the merchant can and cannot do. Read-only; answer from it and cite the guide.`,
-      read: async (ctx: TurnCtx) => ({ feature: ctx.locale === 'ar' ? e.titleAr : e.titleEn, howItWorks: e.steps, limitsAndEdgeCases: e.edgeCases, guide: e.helpArticle }),
+      read: async (ctx: TurnCtx) => ({ feature: ctx.locale === 'ar' ? e.titleAr : e.titleEn, howItWorks: steps, limitsAndEdgeCases: e.edgeCases, guide: e.helpArticle }),
     } as unknown as ToolSpec];
   });
 }

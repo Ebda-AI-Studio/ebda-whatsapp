@@ -4,7 +4,7 @@
   "area": "access",
   "version": 1,
   "versionDate": "2026-11-14",
-  "titleAr": "تسجيل الدخول بحساب ابدأ ستوديو",
+  "titleAr": "تسجيل الدخول بحساب ابدأ ستوديو للذكاء الاصطناعي",
   "titleEn": "Sign in with the Ebda AI Studio account",
   "screens": [
     "web SignInGate (route /, callback /auth/callback)",

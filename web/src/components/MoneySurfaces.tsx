@@ -54,7 +54,7 @@ export function NumberFundingAction({ t, api, phoneNumberId, onDone }: { t: Stri
 }
 
 /** Yearly package: the operator's own refund figures, then a confirmed REQUEST. Nothing here moves money. Hidden unless a yearly package is running or a request exists. */
-export function YearlyRefundCard({ t, lang, api }: Props) {
+export function YearlyRefundCard({ t, lang, api, cardOn }: Props & { cardOn: boolean }) {
   const [view, setView] = useState<YearlyRefundView | null>(null);
   const [preview, setPreview] = useState<YearlyRefundPreview | null>(null);
   const [msg, setMsg] = useState<{ kind: 'alert' | 'status'; text: string } | null>(null);
@@ -71,7 +71,7 @@ export function YearlyRefundCard({ t, lang, api }: Props) {
       <div><dt>{t.wYrUnused}</dt><dd>{num(q.unusedMonths, lang)}</dd></div>
       <div><dt>{t.wYrGross}</dt><dd>{money(q.grossMinor)}</dd></div>
       <div><dt>{t.wYrDebt}</dt><dd>{money(q.debtSettledMinor)}</dd></div>
-      <div><dt>{t.wYrCash}</dt><dd>{money(q.refundMinor)}</dd></div>
+      <div><dt>{cardOn ? t.wYrCash : t.wYrCashNoCard}</dt><dd>{money(q.refundMinor)}</dd></div>
     </dl>
   );
   const ask = async () => {
@@ -94,7 +94,7 @@ export function YearlyRefundCard({ t, lang, api }: Props) {
   return (
     <section className="wallet-card" aria-labelledby="w-yr-title">
       <h2 id="w-yr-title">{t.wYrTitle}</h2>
-      <p className="muted">{t.wYrIntro}</p>
+      <p className="muted">{cardOn ? t.wYrIntro : t.wYrIntroNoCard}</p>
       {view.request && <p role="status">{waiting ? t.wYrPending : t.wYrExecuted} <span className="muted">{dateTime(view.request.createdAt, lang)}</span></p>}
       {!waiting && view.quote && (preview ? (
         <>
@@ -191,7 +191,7 @@ export function CreditPacksCard({ t, lang, api, now, go, onCredited }: Props & {
   return (
     <section className="wallet-card" id="w-credits" aria-labelledby="w-credits-title">
       <h2 id="w-credits-title" tabIndex={-1}>{t.wCrTitle}</h2>
-      <p className="muted">{t.wCrIntro}</p>
+      {packs.enabled && <p className="muted">{t.wCrIntro}</p>}
       {!packs.enabled || packs.items.length === 0 ? <p className="muted">{t.wCrOff}</p> : chosen ? (
         <>
           <p role="status">{t.wCrConfirmText(num(chosen.pack.credits, lang), money(chosen.pack.priceMinor))}</p>
