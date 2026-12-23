@@ -788,3 +788,23 @@ export function orangeIssues(src: string): Issue[] {
   });
   return out;
 }
+
+/**
+ * A spinner is only for an action already in flight on a button; a region that is loading shows a skeleton (`./loading`). A spinner with no open
+ * button in the five lines up to it is reported. Source text only, so a product ratchets the count instead of starting at zero.
+ */
+export function spinnerIssues(src: string): Issue[] {
+  const lines = src.split('\n');
+  const out: Issue[] = [];
+  lines.forEach((text, i) => {
+    if (/^\s*(?:import\b|\/\/|\*|\/\*)/.test(text)) return;
+    const hit = /\banimate-spin\b|<(?:Spinner|Loader2|Loader2Icon|LoaderCircle)\b/.exec(text);
+    if (!hit) return;
+    const before = lines.slice(Math.max(0, i - 5), i).join('\n') + '\n' + text.slice(0, hit.index);
+    const opened = Math.max(before.lastIndexOf('<button'), before.lastIndexOf('<Button'));
+    const closed = Math.max(before.lastIndexOf('</button>'), before.lastIndexOf('</Button>'));
+    if (opened > closed) return;
+    if (!allowed(lines, i, 'region-spinner')) out.push({ rule: 'region-spinner', line: i + 1, text: text.trim().slice(0, 120) });
+  });
+  return out;
+}

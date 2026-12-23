@@ -7,6 +7,7 @@
 export const EBDA = {
   /** The company (master brand). Products are always "Ebda <Product>", never a bare "Ebda" (BRAND-NAME-1). */
   name: 'Ebda AI Studio',
+  /** NAME-AR-FINAL-1223: the Arabic company name, always written in full. The registered legal names below are other names and never change. */
   nameAr: 'ابدأ ستوديو للذكاء الاصطناعي',
   /** The company behind Ebda (single source for every operator mention; ruling OPERATOR-1). */
   company: {
