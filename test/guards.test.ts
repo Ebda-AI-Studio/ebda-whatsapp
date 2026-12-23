@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { BARE_AR, BARE_EN } from '../foundation/brand';
+import { englishNames, SHORT_COMPANY_NAME } from './helpers/english-names';
 import { findMatches, withoutChecksums } from './helpers/grep';
 
 it('repo carries no legacy brand strings', () => {
@@ -64,6 +65,27 @@ it('user-facing copy never says a bare "Ebda": always Ebda AI Studio or Ebda <Pr
   const scopes = ['src', 'web', 'docs/help', 'docs/legal', 'docs/site'];
   const hits = scopes.flatMap((s) => [...findMatches(BARE_EN, s), ...findMatches(BARE_AR, s)]).filter((m) => !/\.test\.tsx?:/.test(m));
   expect(hits).toEqual([]);
+});
+
+it('Arabic text names the company and products in Arabic (NAMES-AR-WHOLE-1223)', () => {
+  const root = join(import.meta.dirname, '..');
+  const files = execFileSync('git', ['ls-files', '-z', 'docs/help/ar', 'docs/site/ar', 'capabilities', 'src', 'web/src', 'web/brands'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    // llms.txt is an English file that gives the Arabic names in brackets.
+    .filter((f) => /\.(md|mdx|json|ts|tsx|html)$/.test(f) && !/\.test\.tsx?$/.test(f));
+  expect(files.length).toBeGreaterThan(100);
+  const hits = files.flatMap((f) => englishNames(readFileSync(join(root, f), 'utf8'), /^docs\/(help|site)\/ar\//.test(f)).map((n) => `${f}:${n}`));
+  expect(hits).toEqual([]);
+  expect(files.filter((f) => readFileSync(join(root, f), 'utf8').match(SHORT_COMPANY_NAME)), 'the company name is written in full').toEqual([]);
+  expect('ارجع لابدأ ستوديو'.match(SHORT_COMPANY_NAME)).toHaveLength(1);
+});
+
+it('the English-name guard bites, and passes the named exceptions', () => {
+  expect(englishNames("title: 'ابدأ شات | Ebda Chat'", false)).toEqual([1]);
+  expect(englishNames('افتح Chat من هنا', false)).toEqual([1]);
+  expect(englishNames('# Ebda Store', true)).toEqual([1]);
+  expect(englishNames("{ ar: 'ابدأ شات', en: 'Ebda Chat' }", false)).toEqual([]);
+  expect(englishNames('حمّله من Play Store أو `Ebda` أو https://ebda.app/Chat في WhatsApp Business', true)).toEqual([]);
 });
 
 // Legal pages are formal Arabic (suite rule: Egyptian for product copy, formal for legal). A whole-word match on Arabic tokens, so a

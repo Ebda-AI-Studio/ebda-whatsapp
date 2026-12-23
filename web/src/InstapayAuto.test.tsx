@@ -63,11 +63,15 @@ describe('InstaPay auto-confirm operator panel', () => {
 describe('merchant revert banner copy', () => {
   it('the banner text carries the grace deadline and the two actions; the grace is the foundation constant (48 h)', () => {
     expect(REVERT_GRACE_MS / 3_600_000).toBe(48);
-    expect(STRINGS.ar.wIpAuto.revertBanner('الخميس 10:00')).toContain('قبل الخميس 10:00');
-    expect(STRINGS.ar.wIpAuto.revertBanner('x')).toContain('ارفع إيصال صح أو ادفع بالكارت');
+    expect(STRINGS.ar.wIpAuto.revertBanner('الخميس 10:00', false)).toContain('قبل الخميس 10:00');
+    expect(STRINGS.ar.wIpAuto.revertBanner('x', true)).toContain('ارفع إيصال صح أو ادفع بالكارت');
+    // CARD-OFF-WORDS-1223: with card payment off, only the receipt is named
+    expect(STRINGS.ar.wIpAuto.revertBanner('x', false)).not.toContain('كارت');
+    expect(STRINGS.en.wIpAuto.revertBanner('x', false)).not.toContain('card');
+    expect(STRINGS.en.wIpAuto.revertBanner('x', true)).toContain('or pay by card');
     expect(STRINGS.ar.wIpAuto.upload).toBe('ارفع إيصال');
     expect(STRINGS.ar.wIpAuto.card).toBe('ادفع بالكارت');
     for (const k of ['checking', 'done', 'waiting'] as const) expect(STRINGS.ar.wIpAuto[k]).toBeTruthy();
-    expect(STRINGS.en.wIpAuto.revertBanner('Thu 10:00')).toContain('before Thu 10:00');
+    expect(STRINGS.en.wIpAuto.revertBanner('Thu 10:00', false)).toContain('before Thu 10:00');
   });
 });
