@@ -7,7 +7,8 @@
 export const EBDA = {
   /** The company (master brand). Products are always "Ebda <Product>", never a bare "Ebda" (BRAND-NAME-1). */
   name: 'Ebda AI Studio',
-  nameAr: 'ابدأ ستوديو للذكاء الاصطناعي',
+  /** NAME-AR-AI-STUDIO-1223: the Arabic name shown on our sites. The registered legal names below are other names and never change. */
+  nameAr: 'ابدأ AI Studio',
   /** The company behind Ebda (single source for every operator mention; ruling OPERATOR-1). */
   company: {
     legalNameAr: 'ابدأ ستوديو لتكنولوجيا المعلومات',
@@ -29,7 +30,7 @@ export const EBDA = {
     headOfficeEn: 'Unit (U), 2 Almaza Main Street, at the intersection with El Thawra Main Street, 8th floor, Heliopolis, Cairo, Egypt',
     seatCityAr: 'القاهرة',
     seatCityEn: 'Cairo',
-    shortNameAr: 'ابدأ ستوديو للذكاء الاصطناعي',
+    shortNameAr: 'ابدأ AI Studio',
     shortNameEn: 'Ebda AI Studio',
     /** Founding YEAR only, never a full date (COMPANY-INFO-1222): every surface prints it as is. */
     foundedOn: '2026',

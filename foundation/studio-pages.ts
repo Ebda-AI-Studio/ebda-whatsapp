@@ -146,7 +146,7 @@ const COPY: Record<StudioLang, Copy> = {
     mapLabel: 'أقسام الموقع',
     soon: 'قريبًا',
     soonLine: name => `${name} جاي قريب.`,
-    reservedLine: 'العنوان ده محجوز لابدأ ستوديو للذكاء الاصطناعي.',
+    reservedLine: 'العنوان ده محجوز لابدأ AI Studio.',
     soonHint: 'لسه بنشتغل عليه. وده اللي شغال النهارده.',
     notify: 'عرّفني أول ما يجهز',
     backHome: 'ارجع لـ ebda.app',
@@ -154,7 +154,7 @@ const COPY: Record<StudioLang, Copy> = {
     switchTo: 'English',
     groups: { live: 'شغال النهارده', support: 'المساعدة', next: 'قريبًا' },
     links: {
-      home: 'ابدأ ستوديو للذكاء الاصطناعي',
+      home: 'ابدأ AI Studio',
       store: 'ابدأ ستور',
       help: 'مركز المساعدة',
       docs: 'وثائق المطوّرين',

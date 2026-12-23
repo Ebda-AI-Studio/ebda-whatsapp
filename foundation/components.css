@@ -1,5 +1,8 @@
 /* Design language v2.1 component CSS (docs: design/DESIGN.md, design/components.md). Needs tokens.css. No gradients, no blur, no shadow beyond elevation tokens. */
 
+/* Native tick boxes and radios are gold, not the browser's blue. Zero specificity: a product's own colour (a merchant's on their storefront) wins. */
+:where(input[type='checkbox'], input[type='radio']) { accent-color: var(--ebda-gold); }
+
 /* Social links: bare brand glyph (no chip, frame or background), 22px glyph on a 44px invisible tap target. The row's first glyph sits on the text grid (the 11px of padding is pulled back).
    Hover changes opacity only. The glyph carries the brand colour; the night-ground variant is chosen in markup (`socialLinksHtml(accounts, 'night')`). */
 .ebda-social { display: flex; flex-wrap: wrap; gap: 0; margin-inline: -11px; }

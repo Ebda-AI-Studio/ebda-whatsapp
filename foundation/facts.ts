@@ -72,7 +72,7 @@ export const FACTS = {
     headOfficeEn: 'Unit (U), 2 Almaza Main Street, at the intersection with El Thawra Main Street, 8th floor, Heliopolis, Cairo, Egypt',
     seatCityAr: 'القاهرة',
     seatCityEn: 'Cairo',
-    shortNameAr: 'ابدأ ستوديو للذكاء الاصطناعي',
+    shortNameAr: 'ابدأ AI Studio',
     shortNameEn: 'Ebda AI Studio',
     /** Founding YEAR only, never a full date (COMPANY-INFO-1222): every surface prints it as is. */
     foundedOn: '2026',
