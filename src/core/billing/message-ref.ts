@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 
 const HASHED = 'h1:';
-const LABEL = 'ebda-chat:money:message-id:v1:';
+const LABEL = 'chat:money:message-id:v1:';
 const REPLY = 'reply:';
 
 /** The hashed form of a message id. An id that is already hashed is returned as it is. Synchronous: it runs inside storage transactions. */
