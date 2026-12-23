@@ -5,8 +5,8 @@ export const BRAND: WebBrand = {
   productName: 'Ebda Chat',
   productNameAr: 'ابدأ شات',
   signInProduct: 'chat',
-  // Ruling AR-STUDIO-NAME-1: the studio is «ابدأ ستوديو» (no alef) in short UI lockups.
-  gate: { studio: { ar: 'ابدأ ستوديو', en: 'Ebda AI Studio' }, product: { ar: 'ابدأ شات', en: 'Ebda Chat' } },
+  // Ruling NAME-AR-AI-STUDIO-1223: the studio is «ابدأ AI Studio» in Arabic, in lockups and in running text.
+  gate: { studio: { ar: 'ابدأ AI Studio', en: 'Ebda AI Studio' }, product: { ar: 'ابدأ شات', en: 'Ebda Chat' } },
   mark: { src: '/brand/symbol-gold.svg', alt: 'Ebda AI Studio', width: 30, height: 36 },
   appleTouchIcon: '/brand/apple-touch-icon.png',
   accountsUrl: 'https://accounts.ebda.app',
@@ -24,11 +24,11 @@ export const BRAND: WebBrand = {
     name: 'Ebda Chat',
     alternateName: 'ابدأ شات',
     title: 'ابدأ شات | Ebda Chat',
-    description: 'ابدأ شات من ابدأ ستوديو للذكاء الاصطناعي: صندوق وارد مشترك، وتأكيد طلبات ودفع عند الاستلام مربوط بمتجرك، وحملات بموافقة العميل، ومساعد ذكي بيرد بالمصري.',
+    description: 'ابدأ شات من ابدأ AI Studio: صندوق وارد مشترك، وتأكيد طلبات ودفع عند الاستلام مربوط بمتجرك، وحملات بموافقة العميل، ومساعد ذكي بيرد بالمصري.',
     locale: 'ar_EG',
     alternateLocale: 'en_US',
     languages: ['ar', 'en'],
-    image: { path: '/brand/og-chat.png', width: 1200, height: 630, alt: 'ابدأ شات من ابدأ ستوديو للذكاء الاصطناعي' },
+    image: { path: '/brand/og-chat.png', width: 1200, height: 630, alt: 'ابدأ شات من ابدأ AI Studio' },
     publisher: { name: 'Ebda AI Studio', url: 'https://ebda.app' },
   },
 };

@@ -13,7 +13,7 @@ The six texts are also vendored from ebda-foundation (`foundation/legal/whatsapp
 
 The data-deletion page is shared with other products and lives at https://ebda.app/legal/data-deletion/. The pages link to it; it is not written here.
 
-Each page carries frontmatter (title, slug, lang, updated, version; terms and privacy are 1.4, the DPA is 1.3) and the line "Arabic version prevails". Strip the frontmatter and the HTML comments when rendering; the comments are not visible text.
+Each page carries frontmatter (title, slug, lang, updated, version; terms and privacy are 1.5, the DPA is 1.4) and the line "Arabic version prevails". Strip the frontmatter and the HTML comments when rendering; the comments are not visible text.
 
 ## Clauses marked pending legal review
 None. Counsel approved the whole text (2026-11-19); the two clauses of version 1.4 were published on the owner's decision as corrections of facts. No clause carries a `PENDING LEGAL REVIEW` marker. If a future clause needs one, the Store's publish script shows it as visibly provisional.
@@ -31,3 +31,4 @@ None. Counsel approved the whole text (2026-11-19); the two clauses of version 1
 - `updated: 2026-11-10`, `version: 1.2`: the six files are the Store's published v1.2 text copied back verbatim (LEGAL-FINAL-1 follow-up): the refunds marker on terms 6.5 is gone and the English terms link the English data-deletion page (`/en/legal/data-deletion/`). Re-import from the Store, never the other way, until both repos are in sync again.
 - `updated: 2026-12-07`, `version: 1.3`: the opening line of all six files names the company's legal name, legal form and seat (LEGAL-MATCH-CONTRACT-1, foundation v0.4.22).
 - `updated: 2026-12-23`, `version: 1.4` (terms and privacy only; the DPA stays 1.3): privacy section 5 says messages are kept two years by default and that the owner can choose 30 days to ten years, as `src/core/retention.ts` does; terms 6.1 says the wallet is topped up by InstaPay, and by card once available. Corrections of facts: no new counsel round and no 30 days' notice, for these two clauses only (LEGAL-FACTS-1222, LEGAL-CHAT-NOW-1222; foundation v0.4.27).
+- `updated: 2026-12-23`, terms and privacy `version: 1.5`, DPA `version: 1.4`: the Arabic texts call the company «ابدأ AI Studio» (NAME-AR-AI-STUDIO-1223). The registered name, the English text and every obligation are unchanged; not material (foundation v0.4.28).

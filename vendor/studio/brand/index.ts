@@ -9,9 +9,83 @@
  * elsewhere; `tests/unit/no-force-branding.test.ts` guards against inherited third-party brand strings.
  */
 
+/**
+ * The studio's public profiles (Instagram, Facebook, TikTok, LinkedIn, YouTube). This file is a raw-TS entry with no imports
+ * (shared-raw-ts-entries-self-contained; the Workers test runtime and wrangler alias `@ebda/shared` as a FILE, so a subpath
+ * import cannot resolve there), so the list is mirrored from the foundation's `EBDA.social`, and
+ * tests/unit/social-from-foundation.test.tsx fails on any drift from the vendored data. WhatsApp is a contact line, not a profile.
+ */
+const SOCIAL_PROFILES: readonly { id: string; label: string; url: string }[] = [
+  { id: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/ebdaai.studio/' },
+  { id: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/ebdaaistudio' },
+  { id: 'tiktok', label: 'TikTok', url: 'https://www.tiktok.com/@ebdaaistudio' },
+  { id: 'linkedin', label: 'LinkedIn', url: 'https://www.linkedin.com/company/ebda-ai-studio/' },
+  { id: 'youtube', label: 'YouTube', url: 'https://www.youtube.com/@EbdaAIStudio' },
+];
+/**
+ * The footer's social icons (24x24, drawn once, stroked in currentColor; `fill: true` paths are solid): one icon row, never a wrapping
+ * list of words (G5, Ruling MKT-1130-NAV-1). The visible label is the link's accessible name (visually hidden), so a screen reader
+ * still hears "Instagram". Marketing renders these paths in React, docs/help/status through `siteFooterHtml`.
+ */
+export const SITE_SOCIAL_ICONS: Record<string, readonly { d: string; fill?: boolean }[]> = {
+  instagram: [
+    {
+      d: 'M7.5 3h9A4.5 4.5 0 0 1 21 7.5v9a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 3 16.5v-9A4.5 4.5 0 0 1 7.5 3Z',
+    },
+    { d: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z' },
+    { d: 'M17.3 6.7h.01' },
+  ],
+  facebook: [
+    {
+      d: 'M14.5 21v-7.5H17l.5-3.2h-3V8.5c0-1 .4-1.7 1.8-1.7h1.4V4.1A15 15 0 0 0 15.6 4c-2.2 0-3.7 1.4-3.7 3.8v2.4H9.5v3.2h2.4V21',
+    },
+  ],
+  tiktok: [{ d: 'M14 3v11.2a3.7 3.7 0 1 1-3.7-3.7M14 3c.3 2.6 2 4.4 4.7 4.6' }],
+  linkedin: [
+    {
+      d: 'M5.5 3h13A2.5 2.5 0 0 1 21 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-13A2.5 2.5 0 0 1 5.5 3Z',
+    },
+    { d: 'M8 10.5V17M8 7.5h.01M12 17v-6.5M12 13.2a2.7 2.7 0 0 1 5.4 0V17' },
+  ],
+  youtube: [
+    {
+      d: 'M7 5.5h10A4.5 4.5 0 0 1 21.5 10v4a4.5 4.5 0 0 1-4.5 4.5H7A4.5 4.5 0 0 1 2.5 14v-4A4.5 4.5 0 0 1 7 5.5Z',
+    },
+    { d: 'M10.2 9.4v5.2l4.4-2.6-4.4-2.6Z', fill: true },
+  ],
+};
+const socialIconSvg = (id: string) =>
+  `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">${(
+    SITE_SOCIAL_ICONS[id] ?? []
+  )
+    .map(p =>
+      p.fill
+        ? `<path d="${p.d}" fill="currentColor"/>`
+        : `<path d="${p.d}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`
+    )
+    .join('')}</svg>`;
+/** Organization JSON-LD `sameAs`: the same list, as URLs. */
+export const SOCIAL_SAME_AS: string[] = SOCIAL_PROFILES.map(a => a.url);
+
+/**
+ * THE store zone (Rulings DOMAINS-1130-B, MYEBDA-LAYOUT-1): the DNS zone of merchant storefronts and customer pages,
+ * `<slug>.myebda.com`. Defined ONCE, here; every list below (accepted suffixes, own zones for HSTS, cf-routes, CSP, CORS,
+ * cache purges, the brand-host guard) derives from it. NOT trusted until `EBDA_STORE_ZONE_ENABLED=true`. `ebda.store` was
+ * never bought and must never appear anywhere as a trusted host.
+ */
+const STORE_ZONE = 'myebda.com';
+/** The pre-myebda free store suffix (the platform zone). Always served; the canonical suffix while the zone flag is off. */
+const LEGACY_STORE_SUFFIX = '.ebda.app';
+
+/**
+ * The company's earlier Arabic name. Ruling NAME-SEARCH-1223: it stays for a few months as a second alternate name in the
+ * hidden search data, so a search for it still finds the company. Nothing a person reads may use it. Delete it with that use.
+ */
+export const FORMER_COMPANY_NAME_AR = 'ابدأ ستوديو للذكاء الاصطناعي';
+
 export const BRAND = {
   name: 'Ebda AI Studio',
-  nameAr: 'ابدأ ستوديو للذكاء الاصطناعي',
+  nameAr: 'ابدأ AI Studio',
   /**
    * The PRODUCT (the store builder). `name`/`nameAr` above name the company; anything naming the product or the Service
    * reads this (ruling PRODUCT-NAME-1). Future products: Ebda Chat / CRM / ERP.
@@ -31,30 +105,125 @@ export const BRAND = {
   /** The company behind Ebda (single source for every operator mention; ruling OPERATOR-1). */
   company: {
     legalNameAr: 'ابدأ ستوديو لتكنولوجيا المعلومات',
+    /** COMPANY-REGISTER-1222: the English form printed on the commercial register; English text follows it with "trading as {shortNameEn}". */
     legalNameEn: 'Ebda Studio',
-    shortNameAr: 'ابدأ ستوديو للذكاء الاصطناعي',
+    /** The legal form exactly as the founding contract spells it (LEGAL-MATCH-CONTRACT-1): a one-person limited liability company. */
+    legalFormAr: 'شركة شخص واحد محدودة المسئولية',
+    legalFormEn: 'One-Person Limited Liability Company',
+    /** The name where a legal identity is stated: name + form. */
+    legalFullNameAr: 'ابدأ ستوديو لتكنولوجيا المعلومات شركة شخص واحد محدودة المسئولية',
+    legalFullNameEn: 'Ebda Studio, One-Person Limited Liability Company',
+    /** Commercial register (COMPANY-REGISTER-1222). The tax card is NOT issued yet: no tax number is stated anywhere. */
+    registerNumber: '322004',
+    registerOfficeAr: 'مكتب سجل تجاري استثمار القاهرة',
+    registerOfficeEn: 'Cairo Investment commercial register office',
+    registeredOn: '2026-12-22',
+    /** Head office as the register prints it, in Western digits (DIGITS-1). The same text as `office` below. */
+    headOfficeAr:
+      'القاهرة، مصر الجديدة، الوحدة (U)، الكائنة في 2 شارع الماظة الرئيسي بالتقاطع مع شارع الثورة الرئيسي، الدور الثامن',
+    headOfficeEn:
+      'Unit (U), 2 Almaza Main Street, at the intersection with El Thawra Main Street, 8th floor, Heliopolis, Cairo, Egypt',
+    seatCityAr: 'القاهرة',
+    seatCityEn: 'Cairo',
+    shortNameAr: 'ابدأ AI Studio',
     shortNameEn: 'Ebda AI Studio',
-    /** Founding date (Ahmad, 2026-11-03): ISO, rendered with formatLegalDate, and `foundingDate` in the Organization JSON-LD. */
-    foundedOn: '2026-09-11',
+    /** Founding YEAR only, never a full date (COMPANY-INFO-1222): printed as is and sent as `foundingDate` in the JSON-LD. */
+    foundedOn: '2026',
     url: 'https://ebda.app',
   },
   /**
    * The studio's office (Ahmad, 2026-11-03): a VIRTUAL office in Cairo. Meetings are online; in-person meetings only by
    * appointment, so no page may imply walk-in hours. Shown on /about, /contact and the legal notice and in the Organization
    * JSON-LD as a PostalAddress (`officePostalAddress`); never in the footer. One source: read these, never hardcode.
+   * The address is the head office as the commercial register prints it (COMPANY-REGISTER-1222), in Western digits (DIGITS-1).
    */
   office: {
     addressAr:
-      'مصر الجديدة، فرع الماظة — شارع الماظة الرئيسي عند تقاطعه مع شارع الثورة، عمارة بنك الإسكندرية، الدور الثامن، القاهرة',
+      'القاهرة، مصر الجديدة، الوحدة (U)، الكائنة في 2 شارع الماظة الرئيسي بالتقاطع مع شارع الثورة الرئيسي، الدور الثامن',
     addressEn:
-      'Almaza branch, Heliopolis (Masr El Gedida): Almaza Main St. at El Thawra St., Bank of Alexandria building, 8th floor, Cairo, Egypt',
-    mapUrl: 'https://maps.app.goo.gl/42gtfccR2egFvYHE7',
-    meetingAr: 'الاجتماعات أونلاين على Google Meet، ولقاءات المكتب في القاهرة بميعاد سابق بس.',
-    meetingEn: 'We meet online on Google Meet; in-person meetings in Cairo by appointment only.',
+      'Unit (U), 2 Almaza Main Street, at the intersection with El Thawra Main Street, 8th floor, Heliopolis, Cairo, Egypt',
+    mapUrl: 'https://www.google.com/maps?cid=1550519981777475697',
+    meetingAr: 'الاجتماعات أونلاين، ولقاءات المكتب في القاهرة بميعاد سابق بس.',
+    meetingEn: 'We meet online; in-person meetings in Cairo by appointment only.',
     locality: 'Cairo',
     region: 'Cairo',
     country: 'EG',
   },
+  /**
+   * What the studio does (Ahmad, 2026-11-09, STUDIO-CORE-1: Ebda is an AI and software company at the core): three
+   * service categories, each with named sub-items. ONE source for the studio home, About, the contact-form topics, llms.txt and the Organization JSON-LD
+   * (`knowsAbout` / `makesOffer`). Benefit lines only: no prices, no claims we cannot back, no client names.
+   * Products (Ebda Store, Ebda Chat) are separate from services.
+   * The studio sells no marketing, design or events services (Ahmad 2026-11-30, Ruling MKT-1130-SERVICES-1): they are gone from ebda.app.
+   *
+   * PENDING MATCH TO REGISTRATION PAPERS: Ahmad will share the company registration papers and every `ar` / `en`
+   * name below (category and item) must then match the registered activity wording EXACTLY. The wording is a
+   * one-file edit here; nothing else hard-codes a service name. A category `id` is also a contact-form topic id.
+   */
+  services: [
+    {
+      id: 'software',
+      ar: 'البرمجيات',
+      en: 'Software',
+      benefitAr: 'بنبني برامج كاملة على قد شغلك، من الفكرة لحد ما تشتغل على الموبايل والكمبيوتر.',
+      benefitEn:
+        'Full software development, from the idea to a working product on phone and desktop.',
+      items: [],
+    },
+    {
+      id: 'ai',
+      ar: 'الذكاء الاصطناعي',
+      en: 'Artificial intelligence',
+      benefitAr: 'مساعد بيكتب ويرد ويرتّب معاك، من غير ما تحتاج تفهم تقنية.',
+      benefitEn:
+        'An assistant that writes, replies and organises with you, no technical know-how needed.',
+      items: [],
+    },
+    {
+      id: 'training',
+      ar: 'استشارات وتدريب',
+      en: 'Consulting and training',
+      benefitAr:
+        'نساعد فريقك يستخدم الذكاء الاصطناعي والبرمجيات صح، بنصيحة تقنية وتدريب على الأدوات.',
+      benefitEn:
+        'We help your team use AI and software well, with technical advice and hands-on training.',
+      items: [
+        { id: 'ai-workshops', ar: 'ورش تبنّي الذكاء الاصطناعي', en: 'AI adoption workshops' },
+        {
+          id: 'team-training',
+          ar: 'تدريب الفرق على أدوات الذكاء الاصطناعي والأتمتة',
+          en: 'Training teams on AI tools and automation',
+        },
+        {
+          id: 'tech-advisory',
+          ar: 'استشارات تقنية ومعمارية',
+          en: 'Technical and architecture advisory',
+        },
+      ],
+    },
+  ],
+  /**
+   * The software products still COMING SOON (only CRM and ERP, by Ahmad's public-copy rule 2026-11-11: nothing else is announced as coming). They are NOT live products
+   * and no public navigation, footer or site map names them (Ahmad 2026-12-08, SITES-NO-CRM-ERP-1). This data only feeds their own
+   * crm.ebda.app / erp.ebda.app pages (studio-pages).
+   */
+  comingProducts: [
+    // CRM + ERP (Ahmad 2026-11-10, Ruling COMING-SOON-CRM-ERP-1): the names of the live crm.ebda.app / erp.ebda.app coming-soon pages
+    {
+      id: 'crm',
+      nameAr: 'ابدأ CRM',
+      nameEn: 'Ebda CRM',
+      shortAr: 'عملاؤك ومتابعاتهم في مكان واحد',
+      shortEn: 'Your customers and follow-ups in one place',
+    },
+    {
+      id: 'erp',
+      nameAr: 'ابدأ ERP',
+      nameEn: 'Ebda ERP',
+      shortAr: 'المخزون والمشتريات والحسابات والفروع',
+      shortEn: 'Inventory, purchasing, accounts and branches',
+    },
+  ],
   tagline: 'Your store, live today.',
   taglineAr: 'متجرك أونلاين النهاردة.',
   colors: {
@@ -63,16 +232,17 @@ export const BRAND = {
     lift: '#CBA873',
   },
   fonts: {
-    sans: 'Geist',
+    // DS-FONT-1: one family for every Ebda surface; sans and arabic are the same face.
+    sans: 'IBM Plex Sans Arabic',
     mono: 'Geist Mono',
     arabic: 'IBM Plex Sans Arabic',
     stacks: {
-      sans: '"Geist", ui-sans-serif, system-ui, sans-serif',
+      sans: '"IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif',
       mono: '"Geist Mono", ui-monospace, "SFMono-Regular", monospace',
       arabic: '"IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif',
     },
     googleFontsUrl:
-      'https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap',
+      'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap',
   },
   domains: {
     marketing: 'ebda.app',
@@ -84,7 +254,13 @@ export const BRAND = {
     storeApp: 'store.ebda.app',
     api: 'api.ebda.app',
     orders: 'orders.ebda.app',
-    storeSuffix: '.ebda.app',
+    /**
+     * The LEGACY free-store suffix (`<slug>.ebda.app`), kept at '.ebda.app' (foundation parity). It is the canonical suffix only
+     * while `EBDA_STORE_ZONE_ENABLED` is off; URL builders must call `canonicalStoreSuffix()` / `storeHost()`, never read this
+     * for a link. Flag on: the canonical suffix becomes `BRAND.hosts.storeZone` and this one stays served (and 301s when
+     * LEGACY_STORE_HOST_REDIRECT is set). Plan: business/ebda/plans/2026-11-30-domains-company-and-storefronts.md.
+     */
+    storeSuffix: LEGACY_STORE_SUFFIX,
     docs: 'docs.ebda.app',
     help: 'help.ebda.app',
     status: 'status.ebda.app',
@@ -96,8 +272,33 @@ export const BRAND = {
     accounts: 'accounts.ebda.app',
   },
   /**
-   * The ONE public contact address. Only hello@ and security@ receive mail
-   * (Cloudflare Email Routing), so this must stay hello@ (Ruling EBDA-BILLFU-5).
+   * Host policy added by Ruling DOMAINS-1 (2026-11-30), kept OUT of `domains` because `domains` is parity-checked against the vendored
+   * foundation `EBDA.domains` (tests/unit/foundation-brand-parity.test.ts, Ruling FDN-VENDOR-1).
+   * Foundation-consumer follow-up: move these three into ebda-foundation `EBDA.domains`, re-vendor, then fold this object back into `domains`.
+   */
+  hosts: {
+    /** The store zone host (`myebda.com`), the ONE definition. Trusted only while EBDA_STORE_ZONE_ENABLED=true. */
+    storeZone: STORE_ZONE,
+    /** Where the bare store zone (`myebda.com`) sends a visitor: it is not a store. The platform's Ebda Store page. ONE value. */
+    storeZoneApexRedirect: 'https://ebda.app/',
+    /** Every suffix tenant resolution may accept as a free store host: the legacy suffix and the store zone. Whether the zone is TRUSTED is `storeSuffixes()` (EBDA_STORE_ZONE_ENABLED). */
+    acceptedStoreSuffixes: [LEGACY_STORE_SUFFIX, `.${STORE_ZONE}`],
+    /** Cloudflare-for-SaaS fallback origin: the CNAME target of a merchant's custom domain. Stays in the ebda.app zone whatever `domains.storeSuffix` is. */
+    customDomainTarget: 'cf.ebda.app',
+    /**
+     * Hostnames that are NOT ours and NOT trusted anywhere, but must never be claimable as a merchant custom domain either (a
+     * third party who buys one could otherwise attach it to a store and look official). The `.store` zone was planned and never bought.
+     */
+    unclaimableCustomDomains: ['ebda.store'],
+    /** The company home (Ebda AI Studio: who we are, services, links to the products). Its own zone; never serves a store. ONE definition. */
+    company: 'ebdaaistudio.com',
+    /** CHAT-HOST-1: the Ebda Chat host people open and every public link points at. `domains.whatsappApp` (wa) is the machine/legacy host. Parity-tested against FACTS.hosts.chat. */
+    chat: 'chat.ebda.app',
+  },
+  /**
+   * The ONE public contact address (footer, contact page). hello@, ahlan@, privacy@ and security@ all receive mail
+   * (Cloudflare Email Routing, checked by Ahmad 2026-11-10, Ruling MKT-EMAIL-1; supersedes the hello@-only note of
+   * EBDA-BILLFU-5). A new address needs its routing rule BEFORE any page shows it.
    */
   supportEmail: 'ahlan@ebda.app',
   noReplyEmail: 'no-reply@ebda.app',
@@ -115,11 +316,37 @@ export const BRAND = {
   },
 } as const;
 
+/** The Arabic `alternateName` of the company in structured data: today's name, then the earlier one (NAME-SEARCH-1223). */
+export const COMPANY_ALTERNATE_NAMES_AR = [BRAND.company.shortNameAr, FORMER_COMPANY_NAME_AR];
+
 export type Brand = typeof BRAND;
 
 /** Brand name for a locale (`ar*` → Arabic wordmark, everything else Latin). */
 export function brandName(locale?: string | null): string {
   return locale && locale.toLowerCase().startsWith('ar') ? BRAND.nameAr : BRAND.name;
+}
+
+/** The commercial register line for a locale (COMPANY-REGISTER-1222): the number and the office that issued it. */
+export function registerLine(locale?: string | null): string {
+  const c = BRAND.company;
+  return locale && locale.toLowerCase().startsWith('ar')
+    ? `سجل تجاري رقم ${c.registerNumber}، ${c.registerOfficeAr}`
+    : `Commercial register no. ${c.registerNumber}, ${c.registerOfficeEn}`;
+}
+
+/**
+ * The company's legal name as a surface prints it: Arabic text prints the Arabic legal name alone; English text prints the registered
+ * English name followed by "trading as Ebda AI Studio" (COMPANY-REGISTER-1222). Never a tax number (none is issued).
+ */
+export function legalNameLine(locale?: string | null): string {
+  return locale && locale.toLowerCase().startsWith('ar')
+    ? BRAND.company.legalNameAr
+    : `${BRAND.company.legalNameEn}, trading as ${BRAND.company.shortNameEn}`;
+}
+
+/** Tagline for a locale (`ar*` gets the Arabic line), so an Arabic page never carries the English meta description. */
+export function brandTagline(locale?: string | null): string {
+  return locale && locale.toLowerCase().startsWith('ar') ? BRAND.taglineAr : BRAND.tagline;
 }
 
 /** Product name for merchant/store surfaces, separate from the company identity. */
@@ -135,6 +362,35 @@ export function officeInfo(locale?: string | null) {
     address: ar ? o.addressAr : o.addressEn,
     mapUrl: o.mapUrl,
     meeting: ar ? o.meetingAr : o.meetingEn,
+  };
+}
+
+/** A service for a locale (name and one-line benefit). */
+// pq-allow(unused-export): test seam, imported by tests/unit/studio-nav-footer.test.tsx
+export function serviceInfo(locale?: string | null) {
+  const ar = !!locale && locale.toLowerCase().startsWith('ar');
+  return BRAND.services.map(s => ({
+    id: s.id,
+    name: ar ? s.ar : s.en,
+    benefit: ar ? s.benefitAr : s.benefitEn,
+    items: s.items.map(i => ({ id: i.id, name: ar ? i.ar : i.en })),
+  }));
+}
+
+/** schema.org `knowsAbout` and `makesOffer` (Service, no price) for the Organization node, from BRAND.services. */
+export function servicesJsonLd(locale?: string | null) {
+  const list = serviceInfo(locale);
+  return {
+    knowsAbout: list.flatMap(s => [s.name, ...s.items.map(i => i.name)]),
+    makesOffer: list.map(s => ({
+      '@type': 'Offer',
+      itemOffered: {
+        '@type': 'Service',
+        name: s.name,
+        description: s.benefit,
+        ...(s.items.length ? { serviceType: s.items.map(i => i.name) } : {}),
+      },
+    })),
   };
 }
 
@@ -167,6 +423,49 @@ export function whatsappUrl(text?: string): string {
   const url = `https://wa.me/${BRAND.contact.whatsapp.replace(/\D/g, '')}`;
   return text ? `${url}?text=${encodeURIComponent(text)}` : url;
 }
+
+/**
+ * Our WhatsApp with a ready question that names the site and page by its address, for a number or icon that stands on every page.
+ * No link of ours to WhatsApp goes out without a text (tests/unit/whatsapp-links-carry-a-message.test.tsx).
+ */
+export function whatsappFromPage(lang: 'ar' | 'en', pageUrl: string): string {
+  const page = pageUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  return whatsappUrl(
+    lang === 'ar' ? `أهلًا، عندي سؤال. (من صفحة ${page})` : `Hi, I have a question. (from ${page})`
+  );
+}
+
+/** The ONE Organization node every site's JSON-LD points at: the company site. Parity-tested against FACTS.company.organizationId. */
+export const ORGANIZATION_ID = `https://${BRAND.hosts.company}/#organization`;
+
+/**
+ * The studio's founder as structured data: identity only, under the Person @id his own site publishes, so the graphs join
+ * (Ahmad, 2026-11-11). Never on the legal pages (operator without a personal name).
+ */
+export const FOUNDER = {
+  '@type': 'Person',
+  '@id': 'https://mypovonai.com/#person',
+  name: 'Ahmad Sharaf',
+  sameAs: ['https://mypovonai.com'],
+} as const;
+
+/** The founder in his own words, for the two about pages (Ahmad, 2026-12-08). Only facts on record. */
+export const FOUNDER_TEXT = {
+  ar: {
+    name: 'أحمد شرف',
+    role: `مؤسس ${BRAND.company.shortNameAr}`,
+    text: `أسست الاستوديو وبديره من مصر، وببني ${BRAND.product.nameAr} و${BRAND.productWhatsapp.nameAr} بنفسي. لو عندك سؤال قبل ما تبدأ، ابعتلنا على واتساب.`,
+    link: 'ابعت سؤالك على واتساب',
+    alt: 'أحمد شرف مبتسم، لابس جاكيت كحلي وقميص أزرق فاتح',
+  },
+  en: {
+    name: 'Ahmad Sharaf',
+    role: `Founder of ${BRAND.company.shortNameEn}`,
+    text: `I founded the studio and run it from Egypt, and I build ${BRAND.product.nameEn} and ${BRAND.productWhatsapp.nameEn} myself. If you have a question before you start, message us on WhatsApp.`,
+    link: 'Ask your question on WhatsApp',
+    alt: 'Ahmad Sharaf smiling, in a navy jacket and a light blue shirt',
+  },
+} as const;
 
 /** The WhatsApp number for display, e.g. `+20 151 419 1411` (render left-to-right, selectable). */
 export function whatsappDisplay(): string {
@@ -212,21 +511,105 @@ export function brandAppIconSvg(): string {
   );
 }
 
-/** Free storefront hostname for a slug: `<slug>.ebda.app`. */
-export function storeHost(slug: string): string {
-  return `${slug.trim().toLowerCase()}${BRAND.domains.storeSuffix}`;
+type EnvLike = Record<string, string | undefined>;
+
+/**
+ * The ONE reader of `EBDA_STORE_ZONE_ENABLED` (Ruling DOMAINS-1130-B). `true` exactly; anything else is off. Read per call
+ * (Workers expose env at request time, never at module scope). `env` is the explicit Worker env (tests, route generation);
+ * without it the ambient `process.env` is read with LITERAL property accesses so a Next build can inline them into the
+ * admin browser bundle (`NEXT_PUBLIC_EBDA_STORE_ZONE_ENABLED`, set from the same repo variable by cf-admin-deploy).
+ */
+function storeZoneEnabled(env?: EnvLike): boolean {
+  if (env) return env.EBDA_STORE_ZONE_ENABLED === 'true';
+  if (typeof process === 'undefined') return false;
+  return (
+    process.env.EBDA_STORE_ZONE_ENABLED === 'true' ||
+    process.env.NEXT_PUBLIC_EBDA_STORE_ZONE_ENABLED === 'true'
+  );
 }
 
-/** Free storefront origin for a slug: `https://<slug>.ebda.app`. */
-export function storeOrigin(slug: string): string {
-  return brandUrl(storeHost(slug));
+/**
+ * The suffix every GENERATED store link uses (emails, sitemaps, canonicals, QR, feeds, purge epochs): the store zone while
+ * `EBDA_STORE_ZONE_ENABLED=true`, otherwise the legacy suffix. Flag off = nothing about the new zone is generated.
+ */
+export function canonicalStoreSuffix(env?: EnvLike): string {
+  return storeZoneEnabled(env) ? `.${BRAND.hosts.storeZone}` : BRAND.domains.storeSuffix;
 }
 
-/** True for `ebda.app` itself or any `*.ebda.app` host (port stripped, case-insensitive). */
+/**
+ * Store suffixes this deployment TRUSTS (Rulings DOMAINS-1130-B, BASE-DOMAIN-HOLD-1): the canonical suffix first, then every
+ * other accepted suffix that lives in a zone we already serve (`.ebda.app`, always), plus the store zone only while
+ * `EBDA_STORE_ZONE_ENABLED=true`. With the flag off the store zone is not here, so the resolver, credentialed CORS, every
+ * CSP source list, cache purges and the redirect all ignore it. EVERY call site that trusts a store suffix reads this; none
+ * reads `acceptedStoreSuffixes` directly except the own-host guard below (deliberately wider, never narrower).
+ */
+export function storeSuffixes(env?: EnvLike): string[] {
+  const enabled = storeZoneEnabled(env);
+  const alwaysOn = BRAND.domains.storeSuffix;
+  const trusted = BRAND.hosts.acceptedStoreSuffixes.filter(s => s === alwaysOn || enabled);
+  const canonical = canonicalStoreSuffix(env);
+  return [canonical, ...trusted.filter(s => s !== canonical)];
+}
+
+const normalizeHostForSuffix = (host: string) =>
+  host.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+
+/** The TRUSTED store suffix `host` ends with (port stripped, case-insensitive), or null. */
+export function matchStoreSuffix(host: string | null | undefined, env?: EnvLike): string | null {
+  if (!host) return null;
+  const h = normalizeHostForSuffix(host);
+  return storeSuffixes(env).find(s => h.endsWith(s)) ?? null;
+}
+
+/**
+ * True when `host` is the bare store zone or sits under an accepted suffix that is NOT trusted right now
+ * (`<x>.myebda.com` while the zone flag is off). Such a host is never a store, never a custom domain: fail closed.
+ */
+export function isUntrustedStoreHost(host: string | null | undefined, env?: EnvLike): boolean {
+  if (!host) return false;
+  const h = normalizeHostForSuffix(host);
+  const trusted = storeSuffixes(env);
+  return BRAND.hosts.acceptedStoreSuffixes
+    .filter(s => !trusted.includes(s))
+    .some(s => h === s.slice(1) || h.endsWith(s));
+}
+
+/** True when `host` is a free store host under a trusted suffix that is NOT the canonical one (the legacy-redirect source). */
+export function isLegacyStoreHost(host: string | null | undefined, env?: EnvLike): boolean {
+  const m = matchStoreSuffix(host, env);
+  return m !== null && m !== canonicalStoreSuffix(env);
+}
+
+/**
+ * Every DNS zone Ebda owns, derived from the brand config (platform zone, every accepted store suffix's zone, the company
+ * host). Independent of the zone flag: HSTS on a host we do not serve yet is harmless, and the list must not shrink when
+ * the flag is unset. The ONE list for HSTS (`hosts/hsts.ts`).
+ */
+export function ownZones(): string[] {
+  return [
+    BRAND.domains.marketing,
+    ...BRAND.hosts.acceptedStoreSuffixes.map(s => s.slice(1)),
+    BRAND.hosts.company,
+  ].filter((z, i, all) => all.indexOf(z) === i);
+}
+
+/**
+ * True for hosts we own or reserve: the apex, the company home, any host under them, and every ACCEPTED store suffix
+ * (trusted or not: this is an own-host guard, so it stays wide whatever the flag says). Used by the webhook SSRF guard and
+ * to refuse brand hosts as merchant custom domains. Port stripped, case-insensitive, one trailing dot ignored.
+ */
 export function isBrandHost(host: string | null | undefined): boolean {
   if (!host) return false;
-  const h = host.toLowerCase().replace(/:\d+$/, '');
-  return h === BRAND.domains.marketing || h.endsWith(BRAND.domains.storeSuffix);
+  const h = normalizeHostForSuffix(host);
+  return ownZones().some(zone => h === zone || h.endsWith(`.${zone}`));
+}
+
+/** True when `host` can never be a merchant custom domain: any brand host, or the explicitly unclaimable names (and their subdomains). */
+export function isUnclaimableCustomDomain(host: string | null | undefined): boolean {
+  if (!host) return false;
+  if (isBrandHost(host)) return true;
+  const h = normalizeHostForSuffix(host);
+  return BRAND.hosts.unclaimableCustomDomains.some(z => h === z || h.endsWith(`.${z}`));
 }
 
 /** RFC 5322 `From:` value, e.g. `Ebda Store <no-reply@ebda.app>` (store mail) or `Ebda AI Studio <...>` (account mail). */
@@ -358,6 +741,67 @@ export const WHATSAPP_PACKAGES: readonly WhatsAppPackageDef[] = [
     features: WA_BASE[id].features,
   })),
 ];
+/**
+ * A Chat package's display name, BY SIZE (Ahmad 2026-11-19): the size is what the package meters, its monthly AI replies. Starter / Growth / Pro are retired
+ * as Chat package names because they collide with the Store's plan names. Mirrors ebda-whatsapp `src/core/billing/package-names.ts` (same strings, pinned by a
+ * test on each side); ids and prices are unchanged internal codes. Arabic keeps Western digits (DIGITS-1), grouped only from 10,000. `store-included` is not a size.
+ */
+export function whatsappPackageName(
+  id: Exclude<WhatsAppPackageId, 'store-included'>,
+  locale: 'ar' | 'en'
+): string {
+  const p = whatsappPackage(id);
+  const n = p.features.ai_credits;
+  const yearly = p.periodMonths === 12;
+  if (locale === 'en')
+    return `Chat ${n.toLocaleString('en-US')} AI replies${yearly ? ' (yearly)' : ''}`;
+  return `شات ${n >= 10_000 ? n.toLocaleString('en-US') : String(n)} رد ذكي${yearly ? ' سنوي' : ''}`;
+}
+
+/**
+ * THE ONE SETTING for every "start with Ebda Chat" button (Ruling AUDITS-BUILD-ALL-1). false = Ebda Chat is not open to merchants yet
+ * (CHAT-OPENS-SOON-1222), so the button opens the contact form on "tell me when it opens". Set it to true when they can: the buttons,
+ * their labels and the closing line switch back to the Chat app together. Log-in links never depend on it.
+ */
+export const CHAT_SELF_START: boolean = false;
+
+/** Where a "start with Ebda Chat" button leads, and what it says. `pkg` is the package of a price card. */
+export function chatStart(
+  lang: 'ar' | 'en',
+  pkg?: Exclude<WhatsAppPackageId, 'store-included'>,
+  selfStart: boolean = CHAT_SELF_START
+): { href: string; label: string } {
+  const ar = lang === 'ar';
+  const name = pkg ? whatsappPackageName(pkg, lang) : '';
+  if (selfStart) {
+    const start = ar ? 'ابدأ دلوقتي' : 'Start now';
+    const withPlan = ar ? `ابدأ بباقة ${name}` : `Start with ${name}`;
+    return { href: `https://${BRAND.hosts.chat}`, label: pkg ? withPlan : start };
+  }
+  return {
+    href: `${BRAND_MARKETING_URL}${ar ? '' : '/en'}/contact/?topic=want-chat`,
+    label: ar ? 'عرّفني أول ما يفتح' : 'Tell me when it opens',
+  };
+}
+/**
+ * The line on top of every Ebda Chat guide while Ebda Chat is not open to merchants (same setting as `chatStart`).
+ * null = the guide stands without the line. `_guide` (the page's title) was for the WhatsApp message; the callers still pass it.
+ */
+// pq-allow(unused-export): imported by .mjs builders (packages/site-kit/src/build/shell.mjs, apps/api/scripts/build-help-corpus.mjs)
+export function chatGuideStart(
+  lang: 'ar' | 'en',
+  _guide: string,
+  selfStart: boolean = CHAT_SELF_START
+): { text: string; href: string; label: string } | null {
+  if (selfStart) return null;
+  return {
+    text:
+      lang === 'ar'
+        ? 'ابدأ شات هيفتح قريب. سيب لنا بياناتك ونعرّفك أول ما يفتح.'
+        : 'Ebda Chat opens soon. Leave us your details and we will tell you when it does.',
+    ...chatStart(lang, undefined, false),
+  };
+}
 /** The monthly packages, in card order. */
 export const WHATSAPP_MONTHLY_PACKAGES = WHATSAPP_PACKAGES.filter(p => p.periodMonths === 1);
 /** A package by id (throws on an unknown id: ids are a closed set). */
@@ -390,14 +834,14 @@ export type NavSite = 'docs' | 'help' | 'status';
 /** Which product a marketing page belongs to; `studio` shows no product bar. */
 export type NavKind = 'studio' | 'store' | 'chat';
 
-/** One link. `href` is absolute (support sites render it as is); `path` is the same-origin marketing path when the target is a marketing page (the marketing site routes it with next/link). */
+/** One link. `href` is absolute (support sites render it as is); `path` is the same-origin marketing path when the target is on ebda.app (the marketing site renders it through PageLink: a page routes client-side, a file such as security.txt is a plain anchor). */
 export interface NavLink {
   id: string;
   label: string;
   href: string;
   path?: string;
 }
-export type SiteNavProductId = 'store' | 'whatsapp';
+type SiteNavProductId = 'store' | 'whatsapp';
 export interface SiteNavProduct extends NavLink {
   id: SiteNavProductId;
   blurb: string;
@@ -407,7 +851,7 @@ export interface SiteNavProduct extends NavLink {
  * The Products menu icons (24x24, drawn once, stroked in the panel's gold on a night tile). `fill: true` paths are
  * solid. The marketing header renders the same paths in React, the support sites through `siteNavIconSvg`.
  */
-export const SITE_NAV_ICONS: Record<SiteNavProductId, readonly { d: string; fill?: boolean }[]> = {
+const SITE_NAV_ICONS: Record<SiteNavProductId, readonly { d: string; fill?: boolean }[]> = {
   store: [
     {
       d: 'M4 9.5 5.5 4h13L20 9.5M4 9.5a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0 2.67 2.67 0 0 0 5.33 0M5.5 12.6V20h13v-7.4M10 20v-4.6h4V20',
@@ -429,7 +873,6 @@ export const SITE_NAV_ICONS: Record<SiteNavProductId, readonly { d: string; fill
 const L = (lang: NavLang, ar: string, en: string) => (lang === 'ar' ? ar : en);
 /** A marketing path for a locale: Arabic at the root, English under /en (`/` becomes `/en/`). */
 const mpath = (lang: NavLang, p: string) => `${lang === 'ar' ? '' : '/en'}${p}`;
-const marketing = (lang: NavLang) => `${BRAND_MARKETING_URL}${mpath(lang, '/')}`;
 const mlink = (lang: NavLang, id: string, label: string, p: string): NavLink => ({
   id,
   label,
@@ -440,7 +883,7 @@ const studioName = (lang: NavLang) =>
   lang === 'ar' ? BRAND.company.shortNameAr : BRAND.company.shortNameEn;
 
 /** The studio security mailbox (security.txt, the footer, the contact page). */
-export const BRAND_SECURITY_EMAIL = `security@${BRAND.domains.marketing}`;
+const BRAND_SECURITY_EMAIL = `security@${BRAND.domains.marketing}`;
 
 /** The studio home of a language (the wordmark target everywhere). */
 export function studioHomeLink(lang: NavLang): NavLink {
@@ -454,14 +897,9 @@ export function studioHomeLink(lang: NavLang): NavLink {
 export function siteNavProducts(lang: NavLang): SiteNavProduct[] {
   return [
     {
-      ...mlink(
-        lang,
-        'store',
-        lang === 'ar' ? BRAND.product.nameAr : BRAND.product.nameEn,
-        '/store/'
-      ),
+      ...mlink(lang, 'store', lang === 'ar' ? BRAND.product.nameAr : BRAND.product.nameEn, '/'),
       id: 'store',
-      blurb: L(lang, 'متجرك أونلاين في دقايق', 'Your online store in minutes'),
+      blurb: L(lang, 'متجرك أونلاين من غير مبرمج', 'Your online store, no developer needed'),
     },
     {
       ...mlink(
@@ -473,8 +911,8 @@ export function siteNavProducts(lang: NavLang): SiteNavProduct[] {
       id: 'whatsapp',
       blurb: L(
         lang,
-        'كلّم عملاءك على واتساب من مكان واحد',
-        'Talk to your customers on WhatsApp, from one inbox'
+        'صندوق واحد لرسايل عملائك على واتساب. هيفتح قريب',
+        'One shared inbox for your WhatsApp messages. Opens soon'
       ),
     },
   ];
@@ -502,11 +940,31 @@ export function siteNavResources(lang: NavLang): (NavLink & { id: NavSite })[] {
   ];
 }
 
+/**
+ * The bar's flat link row (Ruling MKT-1130-NAV-2, design brief v2.1 C2): Ebda Store, Ebda Chat, Pricing, Help. No mega-menu; the other
+ * destinations (Resources, About, Contact) live in the Menu, the footer and the pages themselves.
+ */
+export function siteNavBar(lang: NavLang): NavLink[] {
+  const [store, chat] = siteNavProducts(lang) as [SiteNavProduct, SiteNavProduct];
+  const help = siteNavResources(lang)[0]!;
+  return [
+    store,
+    chat,
+    mlink(lang, 'pricing', L(lang, 'الأسعار', 'Pricing'), '/#pricing'),
+    { ...help, label: L(lang, 'المساعدة', 'Help') },
+  ];
+}
+
 /** The studio's own pages: About, Contact. */
 export function siteNavStudio(lang: NavLang): NavLink[] {
   return [
-    mlink(lang, 'about', L(lang, 'عن ابدأ ستوديو', 'About the studio'), '/about/'),
-    mlink(lang, 'contact', L(lang, 'تواصل معنا', 'Contact'), '/contact/'),
+    // the About page lives on the company site only (DOMAIN-SPLIT-CLEAN-1): an absolute link, no path on ebda.app
+    {
+      id: 'about',
+      label: L(lang, 'عن الاستوديو', 'About the studio'),
+      href: `https://${BRAND.hosts.company}${lang === 'ar' ? '' : '/en'}/about/`,
+    },
+    mlink(lang, 'contact', L(lang, 'تواصل معانا', 'Contact'), '/contact/'),
   ];
 }
 
@@ -534,7 +992,7 @@ export function siteNavLogin(
     {
       id: 'whatsapp',
       label: L(lang, 'دخول ابدأ شات', 'Log in to Ebda Chat'),
-      href: brandUrl(BRAND.domains.whatsappApp),
+      href: brandUrl(BRAND.hosts.chat),
     },
   ];
   // a product page logs in to its own product only (MKT-WA-CHROME-1: a Chat page never sends a visitor to the Store app)
@@ -547,13 +1005,12 @@ export function siteNavLogin(
   };
 }
 
-/** The studio CTA (NAV-CTA-1): choose a product, anchored to the product windows of the studio home. */
+/** The studio CTA (Ruling MKT-1130-NAV-1, replaces NAV-CTA-1 "Choose a product"): ONE primary action, open a store. */
 export function siteNavCta(lang: NavLang): NavLink {
   return {
     id: 'cta',
-    label: L(lang, 'اختار منتجك', 'Choose a product'),
-    path: `${mpath(lang, '/')}#products`,
-    href: `${marketing(lang)}#products`,
+    label: L(lang, 'افتح متجرك', 'Open your store'),
+    href: `${BRAND_STORE_APP_URL}/signup`,
   };
 }
 
@@ -562,13 +1019,13 @@ export const siteNavLabels = (lang: NavLang) => ({
   nav: L(lang, 'التنقل الرئيسي', 'Main navigation'),
   products: L(lang, 'المنتجات', 'Products'),
   resources: L(lang, 'المصادر', 'Resources'),
-  studio: L(lang, 'الستوديو', 'Studio'),
+  studio: L(lang, 'الاستوديو', 'Studio'),
   menu: L(lang, 'القائمة', 'Menu'),
 });
 
 /**
  * The product bar under the studio bar, only on a product page: the product chip (links to the product's page), its own
- * sections and its own CTA. Store anchors are written `/store/#id` (one hop, audit P1-10).
+ * sections and its own CTA. Store anchors are written `/#id` (the home is the Store page).
  */
 export function productBar(
   kind: Exclude<NavKind, 'studio'>,
@@ -576,18 +1033,13 @@ export function productBar(
 ): { chip: NavLink; links: NavLink[]; cta: NavLink } {
   if (kind === 'store') {
     return {
-      chip: mlink(
-        lang,
-        'store',
-        lang === 'ar' ? BRAND.product.nameAr : BRAND.product.nameEn,
-        '/store/'
-      ),
+      chip: mlink(lang, 'store', lang === 'ar' ? BRAND.product.nameAr : BRAND.product.nameEn, '/'),
       links: [
-        mlink(lang, 'story', L(lang, 'إزاي بيشتغل', 'How it works'), '/store/#story'),
-        mlink(lang, 'looks', L(lang, 'القوالب', 'Templates'), '/store/#looks'),
+        mlink(lang, 'story', L(lang, 'إزاي بيشتغل', 'How it works'), '/#journey'),
+        mlink(lang, 'looks', L(lang, 'القوالب', 'Templates'), '/features/#looks'),
         mlink(lang, 'features', L(lang, 'المميزات', 'Features'), '/features/'),
-        mlink(lang, 'pricing', L(lang, 'الأسعار', 'Pricing'), '/store/#pricing'),
-        mlink(lang, 'faq', L(lang, 'أسئلة', 'FAQ'), '/store/#faq'),
+        mlink(lang, 'pricing', L(lang, 'الأسعار', 'Pricing'), '/#pricing'),
+        mlink(lang, 'faq', L(lang, 'أسئلة', 'FAQ'), '/#faq'),
       ],
       cta: {
         id: 'cta',
@@ -608,30 +1060,38 @@ export function productBar(
       mlink(lang, 'pricing', L(lang, 'الأسعار', 'Pricing'), '/whatsapp/#pricing'),
       mlink(lang, 'faq', L(lang, 'أسئلة', 'FAQ'), '/whatsapp/#faq'),
     ],
-    cta: {
-      id: 'cta',
-      label: L(lang, 'ابدأ مع ابدأ شات', 'Start with Ebda Chat'),
-      href: brandUrl(BRAND.domains.whatsappApp),
-    },
+    cta: { id: 'cta', ...chatStart(lang) },
   };
 }
 
 export interface SiteFooterColumn {
   id: 'products' | 'resources' | 'studio' | 'legal';
   title: string;
-  links: (NavLink & { action?: 'cookies' })[];
+  links: (NavLink & {
+    action?: 'cookies';
+    /** shown from 900px only: a phone gets the one "all legal pages" link instead (Ruling MKT-1130-NAV-2) */
+    desktopOnly?: boolean;
+    /** shown on a phone only */
+    phoneOnly?: boolean;
+  })[];
 }
 /**
  * The footer, identical on all five sites: the brand column (name, one-line mission, mailboxes, WhatsApp number) and
- * four link columns (Products, Resources, Studio, Legal). No competitor compare links (Ahmad 2026-10-23). The legal
- * entity's full name is not here: it lives on the legal pages only (AR-STUDIO-NAME-1).
+ * four link columns (Products with Ebda Store first, Resources, Studio, Legal). No competitor compare links in the footer (Ahmad
+ * 2026-10-23, kept by Ruling DESIGN-LEAD-2 on 2026-11-30: it is on every page of five sites); the comparison and vertical pages are
+ * linked from the end of /store (ExploreLinks). The legal entity's full name is not here: it lives on the legal pages only (AR-STUDIO-NAME-1).
  */
-export function siteFooter(lang: NavLang): {
+export function siteFooter(
+  lang: NavLang,
+  pageUrl: string = lang === 'ar' ? BRAND_MARKETING_URL : `${BRAND_MARKETING_URL}/en`
+): {
   label: string;
   brand: {
     name: string;
     mission: string;
     contacts: { id: string; label: string; value: string; href: string }[];
+    /** Official profiles, from the foundation's `EBDA.social` (never retyped here). */
+    social: { id: string; label: string; href: string; ariaLabel: string }[];
   };
   columns: SiteFooterColumn[];
   copyright: (year: number) => string;
@@ -645,7 +1105,7 @@ export function siteFooter(lang: NavLang): {
     label: L(lang, 'روابط الموقع', 'Site links'),
     brand: {
       name: studioName(lang),
-      mission: L(lang, 'بابك لبدء مشروعك.', 'Your doorway to business.'),
+      mission: L(lang, 'بابك لبدء مشروعك.', 'Your doorway to starting your business.'),
       contacts: [
         {
           id: 'hello',
@@ -663,9 +1123,19 @@ export function siteFooter(lang: NavLang): {
           id: 'whatsapp',
           label: L(lang, 'واتساب', 'WhatsApp'),
           value: whatsappDisplay(),
-          href: whatsappUrl(),
+          href: whatsappFromPage(lang, pageUrl),
         },
       ],
+      social: SOCIAL_PROFILES.map(a => ({
+        id: a.id,
+        label: a.label,
+        href: a.url,
+        ariaLabel: L(
+          lang,
+          `${BRAND.company.shortNameAr} على ${a.label}`,
+          `Ebda AI Studio on ${a.label}`
+        ),
+      })),
     },
     columns: [
       {
@@ -674,8 +1144,12 @@ export function siteFooter(lang: NavLang): {
         links: [
           storeProduct,
           m('store-features', L(lang, 'مميزات ابدأ ستور', 'Ebda Store features'), '/features/'),
-          m('store-pricing', L(lang, 'أسعار ابدأ ستور', 'Ebda Store pricing'), '/store/#pricing'),
-          m('store-templates', L(lang, 'قوالب ابدأ ستور', 'Ebda Store templates'), '/store/#looks'),
+          m('store-pricing', L(lang, 'أسعار ابدأ ستور', 'Ebda Store pricing'), '/#pricing'),
+          m(
+            'store-templates',
+            L(lang, 'قوالب ابدأ ستور', 'Ebda Store templates'),
+            '/features/#looks'
+          ),
           chatProduct,
           m('chat-pricing', L(lang, 'أسعار ابدأ شات', 'Ebda Chat pricing'), '/whatsapp/#pricing'),
         ],
@@ -685,6 +1159,7 @@ export function siteFooter(lang: NavLang): {
         title: siteNavLabels(lang).resources,
         links: [
           ...resources,
+          m('support', L(lang, 'الدعم', 'Support'), '/support/'),
           m('credits', L(lang, 'حقوق الصور والموديلات', 'Credits'), '/credits/'),
         ],
       },
@@ -694,10 +1169,9 @@ export function siteFooter(lang: NavLang): {
         links: [
           ...about,
           {
-            id: 'security-txt',
-            label: 'security.txt',
-            href: `${BRAND_MARKETING_URL}/.well-known/security.txt`,
-            path: '/.well-known/security.txt',
+            id: 'company',
+            label: studioName(lang),
+            href: `https://${BRAND.hosts.company}${lang === 'ar' ? '' : '/en/'}`,
           },
         ],
       },
@@ -705,30 +1179,37 @@ export function siteFooter(lang: NavLang): {
         id: 'legal',
         title: L(lang, 'قانوني', 'Legal'),
         links: [
-          m('legal', L(lang, 'الإشعار القانوني', 'Legal notice'), '/legal/'),
-          m('privacy', L(lang, 'الخصوصية', 'Privacy'), '/privacy/'),
-          m('terms', L(lang, 'الشروط', 'Terms'), '/terms/'),
-          m(
-            'merchant',
-            L(lang, 'اتفاقية التاجر لابدأ ستور', 'Ebda Store merchant agreement'),
-            '/merchant-agreement/'
-          ),
-          m('acceptable-use', L(lang, 'الاستخدام المقبول', 'Acceptable use'), '/acceptable-use/'),
-          m('refund', L(lang, 'استرداد ابدأ ستور', 'Ebda Store refunds'), '/refund/'),
-          m('data-deletion', L(lang, 'حذف البيانات', 'Data deletion'), '/legal/data-deletion/'),
-          m('chat-terms', L(lang, 'شروط ابدأ شات', 'Ebda Chat terms'), '/legal/whatsapp-terms/'),
-          m(
-            'chat-privacy',
-            L(lang, 'خصوصية ابدأ شات', 'Ebda Chat privacy'),
-            '/legal/whatsapp-privacy/'
-          ),
-          m(
-            'chat-dpa',
-            L(lang, 'اتفاقية معالجة بيانات ابدأ شات', 'Ebda Chat DPA'),
-            '/legal/whatsapp-dpa/'
-          ),
+          ...[
+            m('legal', L(lang, 'الإشعار القانوني', 'Legal notice'), '/legal/'),
+            m('privacy', L(lang, 'الخصوصية', 'Privacy'), '/privacy/'),
+            m('terms', L(lang, 'الشروط', 'Terms'), '/terms/'),
+            m(
+              'merchant',
+              L(lang, 'اتفاقية التاجر لابدأ ستور', 'Ebda Store merchant agreement'),
+              '/merchant-agreement/'
+            ),
+            m('acceptable-use', L(lang, 'الاستخدام المقبول', 'Acceptable use'), '/acceptable-use/'),
+            m('refund', L(lang, 'استرداد ابدأ ستور', 'Ebda Store refunds'), '/refund/'),
+            m('cookie-notice', L(lang, 'إشعار الكوكيز', 'Cookie notice'), '/cookies/'),
+            m('data-deletion', L(lang, 'حذف البيانات', 'Data deletion'), '/legal/data-deletion/'),
+            m('chat-terms', L(lang, 'شروط ابدأ شات', 'Ebda Chat terms'), '/legal/whatsapp-terms/'),
+            m(
+              'chat-privacy',
+              L(lang, 'خصوصية ابدأ شات', 'Ebda Chat privacy'),
+              '/legal/whatsapp-privacy/'
+            ),
+            m(
+              'chat-dpa',
+              L(lang, 'اتفاقية معالجة بيانات ابدأ شات', 'Ebda Chat DPA'),
+              '/legal/whatsapp-dpa/'
+            ),
+          ].map(l => ({ ...l, desktopOnly: true as const })),
           {
-            ...m('cookies', L(lang, 'إعدادات الكوكيز', 'Cookie settings'), '/privacy/'),
+            ...m('legal-all', L(lang, 'كل الصفحات القانونية', 'All legal pages'), '/legal/'),
+            phoneOnly: true as const,
+          },
+          {
+            ...m('cookies', L(lang, 'إعدادات الكوكيز', 'Cookie settings'), '/cookies/'),
             action: 'cookies',
           },
         ],
@@ -737,7 +1218,7 @@ export function siteFooter(lang: NavLang): {
     copyright: year =>
       L(
         lang,
-        `© ${year} ${BRAND.company.shortNameAr}. جميع الحقوق محفوظة.`,
+        `© ${year} ${BRAND.company.shortNameAr}. كل الحقوق محفوظة.`,
         `© ${year} ${BRAND.company.shortNameEn}. All rights reserved.`
       ),
   };
@@ -749,15 +1230,33 @@ const esc = (s: string) =>
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!
   );
 
-/** The studio lockup: mark + the master brand name + the site name. `markHtml` is the caller's icon (an <img> or inline SVG). The href is the studio home, always. */
-export function siteWordmarkHtml(p: {
-  lang: NavLang;
-  href: string;
-  siteLabel: string;
-  markHtml: string;
-}): string {
-  return `<a class="wordmark" href="${esc(p.href)}">${p.markHtml}<span>${esc(studioName(p.lang))}</span><span class="wm-site">${esc(p.siteLabel)}</span></a>`;
+/** The studio lockup, the same as ebda.app: mark + the master brand name, linked to the studio home. `markHtml` is the caller's icon (an <img> or inline SVG). */
+export function siteWordmarkHtml(lang: NavLang, markHtml: string): string {
+  const home = studioHomeLink(lang);
+  return `<a class="wordmark" href="${esc(home.href)}">${markHtml}<span>${esc(home.label)}</span></a>`;
 }
+
+/**
+ * The second bar of help, docs and status, the twin of ebda.app's product bar: the site you are on (linked to its home), then the
+ * other two. It sits under the sticky header and scrolls away, so an article keeps the height.
+ */
+export function siteBarHtml(lang: NavLang, active: NavSite): string {
+  const all = siteNavResources(lang);
+  const here = all.find(l => l.id === active)!;
+  return (
+    `<nav class="site-bar band-dark" aria-label="${esc(siteNavLabels(lang).resources)}"><div class="wrap site-bar-row">` +
+    `<a class="site-chip" href="${esc(here.href)}">${esc(here.label)}</a><ul>` +
+    all
+      .filter(l => l.id !== active)
+      .map(l => `<li><a href="${esc(l.href)}">${esc(l.label)}</a></li>`)
+      .join('') +
+    `</ul></div></nav>`
+  );
+}
+
+/** The magnifier of the header search field (decorative; the field has its own label). */
+export const SITE_SEARCH_ICON =
+  '<svg class="search-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
 
 /** The icon as an inline <svg> string (decorative). */
 export function siteNavIconSvg(id: SiteNavProductId, lang?: NavLang): string {
@@ -773,23 +1272,20 @@ export function siteNavIconSvg(id: SiteNavProductId, lang?: NavLang): string {
 }
 
 /**
- * The studio bar's navigation for the support sites: desktop link row with the Products, Resources and Log in
- * disclosures, About, Contact and the CTA, and the mobile menu grouped Products / Resources / Studio (below 1180px
- * it collapses into the menu button; wider, it is its own row under the wordmark, search and language switch).
+ * The studio bar's navigation for the support sites: the flat link row, the Log in disclosure and the one CTA (open your store),
+ * and the mobile menu grouped Products / Resources / Studio / Log in (below 1200px the row collapses into the menu button, as on ebda.app).
  */
 export function siteNavHtml(lang: NavLang, active: NavSite | null): string {
   const t = siteNavLabels(lang);
   const products = siteNavProducts(lang);
   const resources = siteNavResources(lang);
   const studio = siteNavStudio(lang);
+  const bar = siteNavBar(lang);
   const login = siteNavLogin(lang);
   const cta = siteNavCta(lang);
   const a = (i: NavLink, cls = '') =>
     `<a href="${esc(i.href)}"${cls ? ` class="${cls}"` : ''}${i.id === active ? ' aria-current="page"' : ''}>${esc(i.label)}</a>`;
   const li = (i: NavLink) => `<li>${a(i)}</li>`;
-  // one card per product: icon tile, full name, one-sentence blurb (the marketing header renders the same pieces in React)
-  const prod = (p: SiteNavProduct) =>
-    `<li><a href="${esc(p.href)}"><span class="np-ico">${siteNavIconSvg(p.id, lang)}</span><span class="np-txt"><b>${esc(p.label)}</b><span>${esc(p.blurb)}</span></span></a></li>`;
   const menu = (title: string, items: string) =>
     `<li class="nav-products"><details><summary>${esc(title)}</summary><ul>${items}</ul></details></li>`;
   const group = (title: string, links: NavLink[]) =>
@@ -797,27 +1293,41 @@ export function siteNavHtml(lang: NavLang, active: NavSite | null): string {
   return (
     `<nav class="top-nav" aria-label="${esc(t.nav)}">` +
     `<ul class="nav-links">` +
-    menu(t.products, products.map(prod).join('')) +
-    menu(t.resources, resources.map(li).join('')) +
-    studio.map(li).join('') +
+    bar.map(li).join('') +
     `<li class="nav-end"></li>` +
     menu(login.label, login.items.map(li).join('')) +
     `<li>${a(cta, 'nav-cta')}</li>` +
     `</ul>` +
-    `<details class="nav-menu"><summary><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg><span>${esc(t.menu)}</span></summary>` +
+    `<details class="nav-menu"><summary><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="nm-bars" d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><path class="nm-x" d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg><span>${esc(t.menu)}</span></summary>` +
     `<ul>${group(t.products, products)}${group(t.resources, resources)}${group(t.studio, studio)}${group(login.label, login.items)}<li class="menu-cta">${a(cta, 'nav-cta')}</li></ul></details>` +
     `</nav>`
   );
 }
 
+const socialHtml = (f: ReturnType<typeof siteFooter>) =>
+  `<ul class="sf-social">${f.brand.social
+    .map(
+      a =>
+        `<li><a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(a.ariaLabel)}">${socialIconSvg(a.id)}<span>${esc(a.label)}</span></a></li>`
+    )
+    .join('')}</ul>`;
+
 const colHtml = (c: SiteFooterColumn) =>
-  `<nav class="sf-col" aria-labelledby="sf-${c.id}"><h2 id="sf-${c.id}">${esc(c.title)}</h2><ul>${c.links
-    .map(l => `<li><a href="${esc(l.href)}">${esc(l.label)}</a></li>`)
+  `<nav class="sf-col sf-col-${c.id}" aria-labelledby="sf-${c.id}"><h2 id="sf-${c.id}">${esc(c.title)}</h2><ul>${c.links
+    .map(
+      l =>
+        `<li${l.desktopOnly ? ' class="sf-d"' : l.phoneOnly ? ' class="sf-m"' : ''}><a href="${esc(l.href)}">${esc(l.label)}</a></li>`
+    )
     .join('')}</ul></nav>`;
 
 /** The footer for the support sites: the same data as the marketing React `Footer`. `markHtml` is the caller's icon. */
-export function siteFooterHtml(lang: NavLang, markHtml: string, year: number): string {
-  const f = siteFooter(lang);
+export function siteFooterHtml(
+  lang: NavLang,
+  markHtml: string,
+  year: number,
+  pageUrl?: string
+): string {
+  const f = siteFooter(lang, pageUrl);
   const contacts = f.brand.contacts
     .map(
       c =>
@@ -826,16 +1336,16 @@ export function siteFooterHtml(lang: NavLang, markHtml: string, year: number): s
     .join('');
   return (
     `<footer class="site-footer band-dark sf"><div class="wrap">` +
-    `<div class="sf-grid"><div class="sf-brand"><p class="sf-name">${markHtml}<span>${esc(f.brand.name)}</span></p><p class="sf-mission">${esc(f.brand.mission)}</p><dl class="sf-contact">${contacts}</dl></div>` +
+    `<div class="sf-grid"><div class="sf-brand"><p class="sf-name">${markHtml}<span>${esc(f.brand.name)}</span></p><p class="sf-mission">${esc(f.brand.mission)}</p><dl class="sf-contact">${contacts}</dl>${socialHtml(f)}</div>` +
     f.columns.map(colHtml).join('') +
     `</div><div class="sf-bottom"><p class="muted small">${esc(f.copyright(year))}</p></div></div></footer>`
   );
 }
 
 /**
- * The Products panel (desktop) and the mobile menu's Products group, as CSS: one card per product, anchored to its
- * trigger with logical properties (so it mirrors in Arabic RTL). It reads only --fg, --muted, --line and --panel, which
- * every Ebda site defines, plus the brand night and gold for the icon tile. The marketing site's globals.css carries
+ * The header's two disclosures, as CSS: the Log in panel (desktop), and the Menu under 1200px (Ruling SITES-MENU-1), one sheet as wide as
+ * the screen that hangs from the 64px header row: it fills a phone, and on a tablet its groups stand side by side over a dimmed page that
+ * does not scroll. Logical properties throughout (it mirrors in Arabic). It reads only tokens every Ebda site defines. The marketing site's globals.css carries
  * the same block between `nav-products:start` and `nav-products:end` (tests/unit/site-nav-shared.test.ts keeps them equal).
  */
 export const SITE_NAV_PANEL_CSS = `
@@ -848,6 +1358,35 @@ export const SITE_NAV_PANEL_CSS = `
 .np-txt b{font-weight:600;line-height:1.35}
 .np-txt span{color:var(--muted);font-size:.875rem;line-height:1.5}
 .menu-group>p{margin:0;padding:6px var(--np-inset,10px);color:var(--muted);font-size:.8125rem;font-weight:600}
+.nav-menu{position:static}
+.nav-menu>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;margin-inline-end:-12px;padding:0 12px;color:var(--fg);white-space:nowrap}
+.nav-menu .nm-x,.nav-menu[open] .nm-bars{display:none}
+.nav-menu[open] .nm-x{display:inline}
+.nav-menu>ul{position:absolute;inset-inline:0;top:100%;z-index:60;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;box-sizing:border-box;height:calc(100dvh - 64px - var(--ebda-consent-h,0px));margin:0;padding:0 16px 16px;overflow-y:auto;overscroll-behavior:contain;list-style:none;background:var(--canvas);border-top:1px solid var(--line)}
+.nav-menu:not([open])>ul{display:none}
+.nav-menu>ul>li{grid-column:1/-1;margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
+.nav-menu>ul>li:last-child{border-bottom:0}
+.nav-menu>ul>.menu-group+.menu-group{grid-column:auto}
+.nav-menu>ul>.menu-group+.menu-group+.menu-group+.menu-group{grid-column:1/-1}
+.nav-menu .menu-group>p{padding:4px 0}
+.nav-menu .menu-group>ul{list-style:none;margin:0;padding:0}
+.nav-menu .menu-group a{display:flex;align-items:center;min-height:44px;padding:0;color:var(--fg);text-decoration:none}
+.nav-menu .menu-group a:hover,.nav-menu .menu-group a[aria-current]{color:var(--accent-text)}
+.nav-menu .menu-group:not(.menu-group~.menu-group) a{min-height:48px;font-size:1.25rem;font-weight:600}
+.nav-menu>ul :focus-visible{outline-offset:-3px}
+@media (min-width:640px){
+.nav-menu>ul{display:flex;flex-wrap:wrap;column-gap:32px;height:auto;max-height:calc(100dvh - 64px - var(--ebda-consent-h,0px));padding-block:12px;border-bottom:1px solid var(--line)}
+.nav-menu>ul>li{flex:1 0 100%}
+.nav-menu>ul>.menu-group{flex:1 0 auto;border-bottom:0}
+}
+@media (max-width:1199px){
+html:has(.nav-menu[open]){overflow:hidden;scrollbar-gutter:stable}
+.site-header:has(.nav-menu[open])::after{content:'';position:absolute;inset-inline:0;top:64px;z-index:55;height:100vh;background:rgb(10 11 12/.64)}
+}
+@media (prefers-reduced-motion:no-preference){
+.nav-menu[open]>ul{animation:nav-menu-in .2s cubic-bezier(.2,0,0,1)}
+@keyframes nav-menu-in{from{opacity:0;transform:translateY(-8px)}}
+}
 `.replace(/\n/g, '');
 
 /**
@@ -920,191 +1459,87 @@ export const SITE_NAV_JS = `(function () {
 })();
 `;
 
-/** Stylesheet for the wordmark and the nav above. Uses the sites' shared tokens (--fg --muted --line --lift --panel --night). */
+/**
+ * Stylesheet of the whole support-site header: wordmark, nav, search field with its suggestions, language link and the site bar.
+ * The header is ebda.app's (night, one 64px row, gold pill CTA); `.band-dark` on it re-points the neutrals, so every control reads
+ * the night values. From 1200px the nav dissolves into the row, so the order is ebda.app's: links, search, language, log in, CTA.
+ * On a phone the search field is a 44px magnifier that opens across the row when focused (no script needed).
+ */
 export const SITE_NAV_CSS =
   `
-.top-nav{order:3;flex:1 1 100%;min-width:0;position:relative}
+.site-header{position:sticky;top:0;z-index:50;background:var(--canvas);border-bottom:1px solid var(--line)}
+.site-header .wrap,.site-bar .wrap{max-width:1280px}
+.header-row{position:relative;display:flex;align-items:center;gap:12px;min-height:64px;padding-block:8px}
+.wordmark{display:inline-flex;align-items:center;gap:8px;min-height:44px;flex:none;text-decoration:none;color:var(--fg);font-weight:600;font-size:1.1rem;white-space:nowrap}
+.wordmark:hover{color:var(--fg)}
+.top-nav{min-width:0}
 .top-nav ul{list-style:none;margin:0;padding:0}
-.top-nav .nav-links{display:flex;flex-wrap:nowrap;align-items:center;gap:4px 16px;white-space:nowrap}
-.top-nav .nav-end{flex:1 1 0}
-.top-nav a{color:var(--fg);text-decoration:none;padding:6px 2px;display:inline-block}
-.top-nav a:hover{color:var(--accent-text,var(--lift))}
-.top-nav a[aria-current=page]{color:var(--accent-text,var(--lift));border-bottom:2px solid var(--accent-text,var(--lift))}
-.top-nav a.nav-cta{background:var(--gold);color:var(--night);border-radius:10px;padding:8px 14px;font-weight:600;border-bottom:0}
+.top-nav a{color:var(--fg);text-decoration:none;padding:6px 2px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+.top-nav a:hover,.top-nav a[aria-current=page]{color:var(--accent-text,var(--lift))}
+.top-nav a.nav-cta{background:var(--gold);color:var(--night);border-radius:999px;padding:8px 20px;font-weight:600;justify-content:center}
 .top-nav a.nav-cta:hover{background:var(--lift);color:var(--night)}
-.top-nav summary{cursor:pointer;list-style:none;color:var(--fg);padding:6px 2px;display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.top-nav summary{cursor:pointer;list-style:none;color:var(--fg);padding:6px 2px;display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;white-space:nowrap}
 .top-nav summary::-webkit-details-marker{display:none}
 .nav-products>details>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-block-start:-3px}
 .nav-end~.nav-products>details>ul{inset-inline-start:auto;inset-inline-end:-18px}
-.nav-menu>ul{position:absolute;z-index:60;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;margin-block-start:6px}
-.nav-menu{display:none}
-.nav-menu>ul a{display:block;padding:10px;min-height:44px}
-.nav-menu .menu-group+.menu-group{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
-.nav-menu .menu-cta{padding:8px 0 0}.nav-menu a.nav-cta{text-align:center}
-@media (max-width:1179px){.top-nav{order:0;flex:0 0 auto;margin-inline-start:auto}.top-nav .nav-links{display:none}.nav-menu{display:block}}
+.lang-switch{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:44px;min-width:44px;padding:6px 4px;color:var(--fg);text-decoration:none}
+.lang-switch:hover{color:var(--accent-text)}
+.site-header .search{position:relative;display:flex;align-items:center;gap:6px}
+.site-header .search-ico{position:absolute;inset-inline-start:12px;top:12px;pointer-events:none;color:var(--fg)}
+.site-header .search input{box-sizing:border-box;width:220px;min-width:0;height:44px;padding:8px 12px;padding-inline-start:40px;background:var(--panel);color:var(--fg);border:1px solid var(--line-strong);border-radius:12px;font:inherit}
+.search input::placeholder{color:var(--muted);opacity:1}
+.site-header .search button{display:none;min-height:44px;padding:8px 16px;background:var(--gold);color:var(--night);border:0;border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+.ta-list,.ta-note{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:30;inline-size:min(420px,calc(100vw - 32px));margin:0;padding:6px;list-style:none;background:var(--panel);border:1px solid var(--line-strong);border-radius:12px;text-align:start}
+.ta-note{padding:12px 14px;color:var(--muted)}
+.ta-list[hidden],.ta-note[hidden]{display:none}
+.ta-list a{display:flex;flex-direction:column;gap:2px;min-block-size:44px;justify-content:center;padding:8px 12px;border-radius:8px;color:var(--fg);text-decoration:none}
+.ta-list a[aria-selected=true],.ta-list a:hover{background:var(--raise);outline:1px solid var(--gold)}
+.ta-list mark{background:transparent;color:var(--accent-text);font-weight:600}
+.ta-sec{color:var(--muted);font-size:.8125rem}
+.ta-list .ta-all{color:var(--muted);font-size:.9rem}
+@media (max-width:639px){.nav-menu .menu-cta a{display:flex}}
+.site-bar{border-bottom:1px solid var(--line)}
+.site-bar-row{display:flex;align-items:center;min-height:48px}
+.site-bar a{display:inline-flex;align-items:center;min-height:44px;color:var(--fg);text-decoration:none;white-space:nowrap}
+.site-bar a:hover{color:var(--accent-text)}
+.site-bar .site-chip{font-weight:600;padding-inline-end:18px;border-inline-end:1px solid var(--line)}
+.site-bar ul{display:flex;gap:20px;list-style:none;margin:0;padding:0;padding-inline-start:18px}
+@media (min-width:1200px){.nav-menu{display:none}.header-row{reading-flow:flex-visual}.top-nav,.top-nav .nav-links{display:contents}.nav-links>li{order:1;margin-inline-start:6px}.nav-links>.nav-end{order:2;flex:1 1 0;margin:0}.header-row>.search{order:3}.header-row>.lang-switch{order:4}.nav-links>.nav-end~li{order:5}.nav-links>.nav-end~.nav-products~li{order:6}.site-header .search:focus-within button{display:block;position:absolute;inset-inline-end:4px;top:4px;min-height:36px;padding:4px 12px}.site-header .search:focus-within input{padding-inline-end:76px}}
+@media (max-width:1199px){.header-row{reading-flow:flex-visual}.top-nav .nav-links{display:none}.top-nav{order:3}.header-row>.search{margin-inline-start:auto}.header-row>.wordmark+.top-nav{margin-inline-start:0}.header-row:not(:has(>.search))>.wordmark{margin-inline-end:auto}.site-header .search:focus-within button{display:block}}
+@media (max-width:640px){.header-row{gap:4px}.wordmark{font-size:.9375rem}.nav-menu summary{justify-content:center}.nav-menu summary span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.site-header .search:not(:focus-within) input{width:44px;padding:0;border-color:transparent;background:transparent;color:transparent;cursor:pointer}.site-header .search:not(:focus-within) input::placeholder{color:transparent}.site-header .search:focus-within{position:absolute;inset-inline:16px;top:0;bottom:0;z-index:5;background:var(--canvas)}.site-header .search:focus-within .search-ico{top:22px}.site-header .search:focus-within input{flex:1 1 0;width:0}.ta-list,.ta-note{inset-inline:0;inline-size:auto}.site-bar ul{gap:16px;padding-inline-start:14px}.site-bar .site-chip{padding-inline-end:14px}}
+@media (max-width:389px){.header-row>.top-nav,.header-row>.search{flex:none}.header-row>.wordmark{flex:0 1 auto;min-width:0;white-space:normal;line-height:1.25}.header-row>.wordmark svg{flex:none}}
+@media (max-width:359px){.wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 `.replace(/\n/g, '') + SITE_NAV_PANEL_CSS;
-
-// ---- Islamic geometry for help, docs and status (static SVG, no script) ----
-/**
- * The same motif family as the marketing site (`apps/marketing/public/motifs/*`: Ebda gold, brass and silver, the 8-fold star
- * and the 12-point star, never a {6/2} hexagram, ruling MKT-NO-HEXAGRAM-1), generated here as pure strings so that the
- * status Worker (which may import only this module) and the docs/help builds draw it without a file copy or a request.
- * Every star is a single closed polygon of 16 or 24 vertices; the guard in tests/unit/marketing-no-hexagram.test.ts reads
- * `SITE_ART_SVGS`. Light ground by default (`dark` raises the strokes for the night footer band).
- */
-const ART_GOLD = BRAND.colors.gold;
-const ART_BRASS = '#8A6A36';
-const ART_SILVER = '#7D858D';
-const f1 = (n: number) => (Math.round(n * 10) / 10).toString();
-/** A closed star polygon: `n` tips, outer radius `ro`, inner radius `ri`, first tip pointing up. */
-function artStar(cx: number, cy: number, n: number, ro: number, ri: number): string {
-  const pts: string[] = [];
-  for (let k = 0; k < n * 2; k++) {
-    const a = (k * Math.PI) / n - Math.PI / 2;
-    const r = k % 2 ? ri : ro;
-    pts.push(`${f1(cx + Math.cos(a) * r)} ${f1(cy + Math.sin(a) * r)}`);
-  }
-  return `M${pts.join('L')}Z`;
-}
-/** A closed regular polygon (the octagon ring). */
-function artPoly(cx: number, cy: number, n: number, r: number, rot = 0): string {
-  const pts: string[] = [];
-  for (let k = 0; k < n; k++) {
-    const a = (k * 2 * Math.PI) / n - Math.PI / 2 + rot;
-    pts.push(`${f1(cx + Math.cos(a) * r)} ${f1(cy + Math.sin(a) * r)}`);
-  }
-  return `M${pts.join('L')}Z`;
-}
-const stroke = (d: string, c: string, o: number, w = 1) =>
-  `<path d='${d}' fill='none' stroke='${c}' stroke-opacity='${o}' stroke-width='${w}' stroke-linejoin='round'/>`;
-const svg = (w: number, h: number, body: string) =>
-  `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`;
-const ring = (c: number, r: number, color: string, o: number) =>
-  `<circle cx='${c}' cy='${c}' r='${r}' fill='none' stroke='${color}' stroke-opacity='${o}'/>`;
-
-/** The medallions (44x44): 8-fold star, 12-point star, quatrefoil, octagon ring. */
-const medallion = {
-  m8: svg(
-    44,
-    44,
-    ring(22, 20, ART_GOLD, 0.5) +
-      stroke(artStar(22, 22, 8, 15, 9.6), ART_GOLD, 0.9) +
-      stroke(artStar(22, 22, 8, 8.4, 5.4), ART_SILVER, 0.9) +
-      `<circle cx='22' cy='22' r='1.4' fill='${ART_BRASS}'/>`
-  ),
-  m12: svg(
-    44,
-    44,
-    ring(22, 20, ART_GOLD, 0.5) +
-      stroke(artStar(22, 22, 12, 16, 11.4), ART_GOLD, 0.9) +
-      stroke(artStar(22, 22, 12, 8, 5.6), ART_SILVER, 0.9) +
-      `<circle cx='22' cy='22' r='1.4' fill='${ART_BRASS}'/>`
-  ),
-  // quatrefoil: four lobes, each a circle arc, meeting at the centre
-  mq: svg(
-    44,
-    44,
-    ring(22, 20, ART_GOLD, 0.5) +
-      stroke(
-        'M22 8A7 7 0 0 1 36 22A7 7 0 0 1 22 36A7 7 0 0 1 8 22A7 7 0 0 1 22 8Z',
-        ART_GOLD,
-        0.9
-      ) +
-      stroke(artPoly(22, 22, 4, 7, Math.PI / 4), ART_SILVER, 0.9) +
-      `<circle cx='22' cy='22' r='1.4' fill='${ART_BRASS}'/>`
-  ),
-  mo: svg(
-    44,
-    44,
-    stroke(artPoly(22, 22, 8, 20, Math.PI / 8), ART_GOLD, 0.7) +
-      stroke(artPoly(22, 22, 8, 14, 0), ART_SILVER, 0.9) +
-      `<circle cx='22' cy='22' r='4.2' fill='none' stroke='${ART_BRASS}' stroke-opacity='.9'/>`
-  ),
-};
-const strip = (c: string, o: number) =>
-  svg(
-    40,
-    16,
-    stroke(artStar(10, 8, 8, 7, 4.4), c, o) +
-      stroke('M35 8L30 13L25 8L30 3Z', c, o) +
-      `<path d='M17 8H25M35 8H40M0 8H3' stroke='${c}' stroke-opacity='${o}'/>`
-  );
-const TESS_STARS: [number, number][] = [
-  [48, 48],
-  [0, 0],
-  [96, 0],
-  [0, 96],
-  [96, 96],
-];
-const TESS_DIAMONDS: [number, number][] = [
-  [48, 0],
-  [0, 48],
-  [96, 48],
-  [48, 96],
-];
-const tess = svg(
-  96,
-  96,
-  TESS_STARS.map(([x, y]) => stroke(artStar(x, y, 8, 30, 19), ART_GOLD, 0.2)).join('') +
-    TESS_DIAMONDS.map(([x, y]) => stroke(artPoly(x, y, 4, 12, 0), ART_SILVER, 0.2)).join('')
-);
-/** Every SVG the support sites draw, raw (the no-hexagram guard reads these). */
-export const SITE_ART_SVGS = {
-  ...medallion,
-  strip: strip(ART_GOLD, 0.8),
-  stripDark: strip(BRAND.colors.lift, 0.75),
-  tess,
-} as const;
-const uri = (x: string) =>
-  `url("data:image/svg+xml,${x.replace(/%/g, '%25').replace(/#/g, '%23').replace(/</g, '%3C').replace(/>/g, '%3E')}")`;
-
-/**
- * The art as CSS: a gold strip under the header, a strip on the footer band, medallion dividers (`<div class="medal m8">`
- * etc., decorative), and a faint tessellation watermark on landing and index pages (`.tess`). Static data-URI SVG, no
- * request and no JS. Purely decorative (aria-hidden, no text), so it carries no contrast duty.
- */
-export const SITE_ART_CSS = `
-.site-header::after{content:"";display:block;height:10px;background:${uri(SITE_ART_SVGS.strip)} center/25px 10px repeat-x}
-.sf{position:relative}
-.sf::before{content:"";position:absolute;inset-inline:0;top:0;height:16px;background:${uri(SITE_ART_SVGS.stripDark)} center/40px 16px repeat-x}
-.medal{position:relative;height:44px;margin:40px auto;max-width:520px;background:var(--medal) center/44px 44px no-repeat}
-.medal::before,.medal::after{content:"";position:absolute;top:50%;height:1px;width:calc(50% - 34px);background:linear-gradient(90deg,transparent,${ART_GOLD})}
-.medal::before{inset-inline-start:0}
-.medal::after{inset-inline-end:0;transform:scaleX(-1)}
-.medal.m8{--medal:${uri(SITE_ART_SVGS.m8)}}
-.medal.m12{--medal:${uri(SITE_ART_SVGS.m12)}}
-.medal.mq{--medal:${uri(SITE_ART_SVGS.mq)}}
-.medal.mo{--medal:${uri(SITE_ART_SVGS.mo)}}
-.tess{background-image:${uri(SITE_ART_SVGS.tess)};background-size:96px 96px}
-`.replace(/\n/g, '');
-
-/** A decorative medallion divider for a page body: one of the four motifs. */
-export function siteMedalHtml(kind: 'm8' | 'm12' | 'mq' | 'mo' = 'm8'): string {
-  return `<div class="medal ${kind}" role="presentation" aria-hidden="true"></div>`;
-}
 
 /**
  * The footer's stylesheet, shared by marketing (inlined by its `Footer`) and docs, help and status (appended to their
- * site stylesheets). A deliberately dark band whatever the page's ground: it defines its own tokens. Five columns from
- * 900px (brand + four link columns), two columns on a phone; logical properties, so it mirrors in Arabic.
+ * site stylesheets). A deliberately dark band whatever the page's ground: it defines its own tokens. Brand + four link columns from
+ * 900px, two columns on a phone (the legal column spans both, in two sub-columns); logical properties, so it mirrors in Arabic.
  */
 export const SITE_FOOTER_CSS = `
 .band-dark{--canvas:${BRAND.colors.night};--panel:#121415;--raise:#181b1c;--line:#2f3435;--line-strong:#6f7775;--fg:#f3f5f4;--muted:#a9b1af;--accent-text:${BRAND.colors.lift};background:${BRAND.colors.night};color:#f3f5f4}
-.sf{margin-top:56px;padding-block:44px 24px}
+.sf{margin-top:56px;padding-block:44px 24px;border-top:1px solid #2f3435}
 .sf a{color:#f3f5f4;text-decoration:none}
 .sf a:hover{color:${BRAND.colors.lift};text-decoration:underline;text-underline-offset:3px}
-.sf-grid{display:grid;gap:32px 24px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.sf-brand{grid-column:1/-1}
-@media (min-width:900px){.sf-grid{grid-template-columns:minmax(220px,1.4fr) repeat(4,minmax(0,1fr))}.sf-brand{grid-column:auto}}
+.sf-grid{display:grid;gap:8px 24px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sf-brand{grid-column:1/-1;margin-bottom:16px}
+.sf-col-legal{grid-column:1/-1}
+.sf-d{display:none}
+.sf-m{display:list-item}
+@media (min-width:900px){.sf-grid{grid-template-columns:minmax(220px,1.4fr) repeat(4,minmax(0,1fr));gap:32px 24px}.sf-col-legal{grid-column:auto}.sf-d{display:list-item}.sf-m{display:none}.sf-brand{grid-column:auto;margin-bottom:0}}
 .sf-name{display:flex;align-items:center;gap:10px;font-weight:600;margin:0 0 6px}
 .sf-mission{color:#a9b1af;margin:0 0 16px}
 .sf-contact{margin:0;display:grid;gap:10px}
 .sf-contact dt{color:#a9b1af;font-size:.8125rem}
 .sf-contact dd{margin:0}
-.sf-col h2{font-size:.8125rem;font-weight:600;letter-spacing:.04em;color:${BRAND.colors.lift};margin:0 0 10px}
-html[lang=ar] .sf-col h2{letter-spacing:0}
+.sf-contact a{display:inline-flex;align-items:center;min-height:44px}
+.sf-social{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:nowrap;gap:4px}
+.sf-social a{display:grid;place-items:center;width:44px;height:44px;color:#f3f5f4;border-radius:10px}
+.sf-social a:hover{color:${BRAND.colors.lift};text-decoration:none;background:#181b1c}
+.sf-social span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sf-col h2{font-size:.8125rem;font-weight:600;color:${BRAND.colors.lift};margin:0 0 6px}
 .sf-col ul{list-style:none;margin:0;padding:0;display:grid}
-.sf-col a,.sf-col button{display:inline-block;padding:9px 0;min-height:44px;color:#f3f5f4;background:none;border:0;font:inherit;text-align:start;cursor:pointer}
+.sf-col a,.sf-col button{display:inline-flex;align-items:center;padding:6px 0;min-height:44px;min-width:44px;color:#f3f5f4;background:none;border:0;font:inherit;text-align:start;cursor:pointer}
 .sf-col button:hover{color:${BRAND.colors.lift};text-decoration:underline;text-underline-offset:3px}
 .sf-bottom{border-top:1px solid #2f3435;margin-top:32px;padding-top:16px}
 .sf-bottom p{margin:0;color:#a9b1af}

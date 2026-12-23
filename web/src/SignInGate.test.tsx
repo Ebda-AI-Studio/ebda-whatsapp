@@ -9,7 +9,7 @@ it('signed out: the studio lockup leads into Ebda Chat, and the button goes to s
   const go = vi.fn();
   render(<SignInGate kind="signedOut" onContinue={go} />);
   const main = screen.getByRole('main');
-  expect(main.textContent).toContain('ابدأ ستوديو');
+  expect(main.textContent).toContain('ابدأ AI Studio');
   expect(main.textContent).toContain('ابدأ شات');
   expect(main.textContent).not.toContain('Ebda Chat'); // Arabic first; English only after the toggle
   expect(main.textContent).not.toMatch(/Ebda Store|ابدأ ستور|إبدأ/);

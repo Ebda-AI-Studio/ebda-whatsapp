@@ -317,3 +317,9 @@ it('"is a payment proof expected" has ONE source: the InstaPay-order query exist
   expect(src).toMatch(/export function proofExpected[\s\S]*?latestInstapayOrder\(host, from\)/);
   expect(src).toMatch(/async function receiveImage[\s\S]*?latestInstapayOrder\(host, i\.from\)/);
 });
+
+// Ruling NAME-AR-AI-STUDIO-1223: the Arabic company name is «ابدأ AI Studio». The registered name (لتكنولوجيا المعلومات) stays; vendor/studio keeps the
+// old one as a search alternate (ALLOW in helpers/grep.ts skips it); rulings and the legal version history may name what was replaced.
+it('no shipped file says the old Arabic company name', () => {
+  expect(findMatches(/ابدأ\s+ستوديو(?!\s+لتكنولوجيا)/).filter(h => !/^docs\/(rulings\/|legal\/README\.md)/.test(h))).toEqual([]);
+});
